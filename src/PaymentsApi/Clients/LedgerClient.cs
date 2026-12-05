@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace PaymentsApi;
+namespace PaymentsApi.Clients;
 
 // Calls ledger-api. The base address is set to the service discovery name in Program.cs, and
 // ServiceDefaults adds the standard resilience handler (timeouts, retries, circuit breaker).

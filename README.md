@@ -43,12 +43,27 @@ For each run the eval records whether the root cause was right, the tool calls m
 - OpenTelemetry, Grafana (Loki, Prometheus, Tempo)
 - PostgreSQL
 
+## Code structure
+
+`LedgerApi` and `PaymentsApi` are organised by technical layer: `Contracts/` (request/response
+DTOs), `Data/` (EF Core entity, `DbContext` and store) or `Clients/` (the `HttpClient` wrapper for
+calling another service), and `Endpoints/` (one `Map*Endpoints` extension method per route group).
+`Program.cs` is just a composition root that wires these together.
+
+This fits today because each service has one aggregate and a couple of trivial use-cases. The
+alternative, feature folders (a `Ledger/RecordEntry/`, `Ledger/GetBalance/` per use-case, each
+holding its own request, handler and response together), pays off once a service has many
+independently-evolving use-cases — splitting by layer here instead would mostly produce folders
+with one file each, structure without payoff. If a service grows enough features that unrelated
+changes keep colliding in the same `Endpoints/`/`Data/` files, that's the signal to switch.
+
 ## Running it
 
 Prerequisites:
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (the version is pinned in `global.json`)
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
 Start the lab (payments-api, ledger-api and the Aspire dashboard):
 
@@ -63,8 +78,13 @@ to see both services running, and their logs, traces and metrics.
 Then send requests from [`requests.http`](requests.http) with Visual Studio, VS Code (REST Client
 extension) or Rider. It has one request per scenario, each with the expected result in its
 comment. For example, post the "Valid payment" request, then open **Traces** in the dashboard:
-one trace covers payments-api and ledger-api. The ledger is in memory, so data is lost when the
-AppHost stops.
+one trace covers payments-api and ledger-api, including a database span for the ledger's query.
+The ledger stores entries in Postgres, in a named Docker volume, so data survives an AppHost
+restart. To start a recording from a clean ledger, stop the AppHost first, then wipe the volume:
+
+```bash
+docker volume rm incident-hero-ledgerdb-data
+```
 
 ## Quality gates
 

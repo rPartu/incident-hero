@@ -29,3 +29,10 @@ Log records written while handling a request SHALL carry that request's trace ID
 #### Scenario: Log linked to trace
 - **WHEN** payments-api logs while handling a payment
 - **THEN** the log record's trace ID matches the payment's trace
+
+### Requirement: Database calls are traced
+Database queries SHALL appear as spans in the trace of the request that caused them.
+
+#### Scenario: Balance query span
+- **WHEN** a client requests an account balance
+- **THEN** the trace includes a database span for the balance query

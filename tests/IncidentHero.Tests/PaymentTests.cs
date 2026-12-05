@@ -34,10 +34,30 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private static HttpRequestMessage PaymentRequest(string accountId, long amountMinor) =>
+    [Fact]
+    public async Task Repeated_payment_with_the_same_idempotency_key_counts_once_in_the_balance()
+    {
+        var accountId = $"acc-{Guid.NewGuid()}";
+        var idempotencyKey = Guid.NewGuid().ToString();
+        using var payments = fixture.App.CreateHttpClient("payments-api");
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        using var firstRequest = PaymentRequest(accountId, amountMinor: 500, idempotencyKey);
+        using var firstResponse = await payments.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+
+        using var secondRequest = PaymentRequest(accountId, amountMinor: 500, idempotencyKey);
+        using var secondResponse = await payments.SendAsync(secondRequest);
+        Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
+
+        var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
+        Assert.Equal(500, balance!.Balances["GBP"]);
+    }
+
+    private static HttpRequestMessage PaymentRequest(string accountId, long amountMinor, string? idempotencyKey = null) =>
         new(HttpMethod.Post, "/payments")
         {
-            Headers = { { "Idempotency-Key", Guid.NewGuid().ToString() } },
+            Headers = { { "Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString() } },
             Content = JsonContent.Create(new { accountId, amountMinor, currency = "GBP" }),
         };
 

@@ -47,3 +47,10 @@ ledger-api SHALL return an account's balance as the sum of its recorded entries,
 #### Scenario: Unknown account
 - **WHEN** a client requests the balance of an account with no entries
 - **THEN** ledger-api responds 200 with a balance of zero and no currencies
+
+### Requirement: Ledger entries persist
+ledger-api SHALL store entries durably so they survive a restart of the lab.
+
+#### Scenario: Balance after restart
+- **WHEN** payments are posted and the AppHost is restarted
+- **THEN** the account balance still includes those payments
