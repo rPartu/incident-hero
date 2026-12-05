@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
+builder.Services.AddOpenApi();
 
 // Logs each request and response, bodies included, as one log record so they show up under
 // Structured logs in the Aspire dashboard. Fine for the local lab; not something to keep in production.
@@ -30,6 +31,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpLogging();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.MapDefaultEndpoints();
 app.MapEntryEndpoints();

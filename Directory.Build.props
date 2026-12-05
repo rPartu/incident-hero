@@ -8,5 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Also enforce .editorconfig code style rules during build, so a style warning fails here too. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Default audit only scans direct references; also flag known-vulnerable transitive packages. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
 </Project>

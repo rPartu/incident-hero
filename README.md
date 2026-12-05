@@ -1,5 +1,8 @@
 # incident-hero
 
+[![CI](https://github.com/rPartu/incident-hero/actions/workflows/ci.yml/badge.svg)](https://github.com/rPartu/incident-hero/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/rPartu/incident-hero/actions/workflows/codeql.yml/badge.svg)](https://github.com/rPartu/incident-hero/actions/workflows/codeql.yml)
+
 An AI agent that does the first hour of an on-call shift: it reads logs, metrics and traces from a running system, names the root cause with evidence, proposes a fix, waits for a human to approve it, applies it, checks the fault has cleared and drafts the postmortem.
 
 It also learns: after each incident it distils a few lessons into a small, curated memory, and brings back only the lessons that matter for the next incident.

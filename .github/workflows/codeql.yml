@@ -1,0 +1,39 @@
+# Scans for exploitable code patterns (injection, path traversal, etc.), separate from the
+# functional quality gates in ci.yml. Runs on every PR/push to main and weekly, so a new CodeQL
+# query set also catches issues in code that hasn't changed recently.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 3 * * 1"
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          build-mode: manual
+
+      - run: dotnet restore
+
+      - run: dotnet build --no-restore
+
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:csharp"

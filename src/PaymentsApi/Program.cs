@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
+builder.Services.AddOpenApi();
 builder.AddRabbitMQClient("rabbitmq");
 
 // Logs each request and response, bodies included, as one log record so they show up under
@@ -30,6 +31,11 @@ var app = builder.Build();
 await SettlementTopology.DeclareAsync(app.Services.GetRequiredService<IConnection>());
 
 app.UseHttpLogging();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.MapDefaultEndpoints();
 app.MapPaymentEndpoints();
