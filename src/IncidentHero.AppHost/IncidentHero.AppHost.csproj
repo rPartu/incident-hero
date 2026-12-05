@@ -10,11 +10,13 @@
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\LedgerApi\LedgerApi.csproj" />
     <ProjectReference Include="..\PaymentsApi\PaymentsApi.csproj" />
+    <ProjectReference Include="..\SettlementWorker\SettlementWorker.csproj" />
   </ItemGroup>
 
 </Project>

@@ -4,6 +4,7 @@
     <Project Path="src/IncidentHero.ServiceDefaults/IncidentHero.ServiceDefaults.csproj" />
     <Project Path="src/LedgerApi/LedgerApi.csproj" />
     <Project Path="src/PaymentsApi/PaymentsApi.csproj" />
+    <Project Path="src/SettlementWorker/SettlementWorker.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/IncidentHero.Tests/IncidentHero.Tests.csproj" />

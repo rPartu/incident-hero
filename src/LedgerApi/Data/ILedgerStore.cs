@@ -9,4 +9,11 @@ public interface ILedgerStore
 
     // Sum of the account's entries per currency. Empty when the account has no entries.
     IReadOnlyDictionary<string, long> GetBalances(string accountId);
+
+    // Marks the entry as settled; settling an already-settled entry succeeds without changing it.
+    // Returns null when there's no entry with that id.
+    LedgerEntry? MarkSettled(Guid entryId);
+
+    // Returns null when there's no entry with that id.
+    LedgerEntry? TryGet(Guid entryId);
 }

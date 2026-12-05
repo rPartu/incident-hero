@@ -2,7 +2,9 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using PaymentsApi.Clients;
 using PaymentsApi.Contracts;
+using PaymentsApi.Messaging;
 using Polly;
+using RabbitMQ.Client;
 
 namespace PaymentsApi.Endpoints;
 
@@ -17,6 +19,7 @@ public static class PaymentEndpoints
             [FromHeader(Name = "Idempotency-Key"), Required(ErrorMessage = "The Idempotency-Key header is required.")] string? idempotencyKey,
             PaymentRequest payment,
             LedgerClient ledger,
+            IConnection connection,
             ILogger<Program> logger,
             CancellationToken cancellationToken) =>
         {
@@ -49,6 +52,8 @@ public static class PaymentEndpoints
             logger.LogInformation(
                 "Payment {PaymentId} recorded: {AmountMinor} {Currency} to account {AccountId}",
                 paymentId, payment.AmountMinor, payment.Currency, payment.AccountId);
+
+            await SettlementPublisher.PublishPaymentAcceptedAsync(connection, paymentId.Value, cancellationToken);
 
             return Results.Created((string?)null, new PaymentResponse(paymentId.Value));
         });

@@ -65,7 +65,7 @@ Prerequisites:
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
-Start the lab (payments-api, ledger-api and the Aspire dashboard):
+Start the lab (payments-api, ledger-api, settlement-worker, RabbitMQ and the Aspire dashboard):
 
 ```bash
 dotnet run --project src/IncidentHero.AppHost
@@ -73,12 +73,25 @@ dotnet run --project src/IncidentHero.AppHost
 
 The first run asks to trust the ASP.NET Core development certificate, because the services and
 the dashboard use https. The console prints the dashboard link, including a login token. Open it
-to see both services running, and their logs, traces and metrics.
+to see the services running, and their logs, traces and metrics. The RabbitMQ resource's details
+pane has the management UI's address, where you can see the `settlement` and
+`settlement-dead-letter` queues and publish messages by hand.
 
 Then send requests from [`requests.http`](requests.http) with Visual Studio, VS Code (REST Client
 extension) or Rider. It has one request per scenario, each with the expected result in its
 comment. For example, post the "Valid payment" request, then open **Traces** in the dashboard:
-one trace covers payments-api and ledger-api, including a database span for the ledger's query.
+one trace covers payments-api, ledger-api and settlement-worker, including a database span for the
+ledger's query. payments-api publishes a `PaymentAccepted` message to the `settlement` queue right
+after writing the ledger entry; settlement-worker consumes it and marks the entry settled. A
+message that can't be processed is redelivered until it hits the queue's delivery limit, then moves
+to the `settlement-dead-letter` queue instead of looping forever.
+
+Known gap: if payments-api crashes between the ledger write and the publish, that `PaymentAccepted`
+event is lost and the entry is never settled. A transactional outbox would close this gap - it's how
+I'd do it in production - but it means a relay process and idempotent delivery downstream, which is
+more than this learning project needs right now. Left as a deliberate simplicity trade-off, not an
+oversight.
+
 The ledger stores entries in Postgres, in a named Docker volume, so data survives an AppHost
 restart. To start a recording from a clean ledger, stop the AppHost first, then wipe the volume:
 

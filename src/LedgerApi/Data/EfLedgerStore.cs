@@ -26,6 +26,27 @@ public sealed class EfLedgerStore(LedgerDbContext context) : ILedgerStore
         }
     }
 
+    public LedgerEntry? TryGet(Guid entryId) => context.Entries.SingleOrDefault(e => e.Id == entryId);
+
+    public LedgerEntry? MarkSettled(Guid entryId)
+    {
+        var entry = context.Entries.SingleOrDefault(e => e.Id == entryId);
+        if (entry is null)
+        {
+            return null;
+        }
+
+        if (entry.SettledAtUtc is not null)
+        {
+            return entry;
+        }
+
+        var settled = entry with { SettledAtUtc = DateTimeOffset.UtcNow };
+        context.Entry(entry).CurrentValues.SetValues(settled);
+        context.SaveChanges();
+        return settled;
+    }
+
     public IReadOnlyDictionary<string, long> GetBalances(string accountId) =>
         context.Entries
             .Where(e => e.AccountId == accountId)

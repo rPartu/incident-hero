@@ -31,5 +31,22 @@ public static class EntryEndpoints
 
             return Results.Created((string?)null, new EntryResponse(stored.Id));
         });
+
+        app.MapPost("/entries/{entryId:guid}/settle", (Guid entryId, ILedgerStore store) =>
+        {
+            var settled = store.MarkSettled(entryId);
+            return settled is null
+                ? Results.NotFound()
+                : Results.Ok(new SettlementResponse(settled.Id, Settled: true));
+        });
+
+        // Reports an entry's settlement status.
+        app.MapGet("/entries/{entryId:guid}", (Guid entryId, ILedgerStore store) =>
+        {
+            var entry = store.TryGet(entryId);
+            return entry is null
+                ? Results.NotFound()
+                : Results.Ok(new SettlementResponse(entry.Id, entry.SettledAtUtc is not null));
+        });
     }
 }

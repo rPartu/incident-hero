@@ -54,6 +54,75 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         Assert.Equal(500, balance!.Balances["GBP"]);
     }
 
+    [Fact]
+    public async Task Settling_a_payment_marks_its_entry_settled()
+    {
+        var paymentId = await PostPayment();
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        using var response = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var settlement = await response.Content.ReadFromJsonAsync<SettlementResponse>();
+        Assert.True(settlement!.Settled);
+    }
+
+    [Fact]
+    public async Task Settling_a_payment_twice_succeeds_and_stays_settled()
+    {
+        var paymentId = await PostPayment();
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        using var firstResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        using var secondResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        var settlement = await secondResponse.Content.ReadFromJsonAsync<SettlementResponse>();
+        Assert.True(settlement!.Settled);
+    }
+
+    [Fact]
+    public async Task Settling_an_unknown_payment_returns_404()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        using var response = await ledger.PostAsync($"/entries/{Guid.NewGuid()}/settle", content: null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Posting_a_payment_eventually_settles_the_ledger_entry()
+    {
+        var paymentId = await PostPayment();
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        // settlement-worker consumes the PaymentAccepted event and settles it asynchronously, so poll
+        // for it rather than asserting immediately.
+        var settled = false;
+        for (var attempt = 0; !settled && attempt < 20; attempt++)
+        {
+            var entry = await ledger.GetFromJsonAsync<SettlementResponse>($"/entries/{paymentId}");
+            settled = entry!.Settled;
+            if (!settled)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+            }
+        }
+
+        Assert.True(settled);
+    }
+
+    private async Task<Guid> PostPayment()
+    {
+        using var payments = fixture.App.CreateHttpClient("payments-api");
+        using var request = PaymentRequest($"acc-{Guid.NewGuid()}", amountMinor: 500);
+        using var response = await payments.SendAsync(request);
+        var payment = await response.Content.ReadFromJsonAsync<PaymentResponse>();
+        return payment!.PaymentId;
+    }
+
     private static HttpRequestMessage PaymentRequest(string accountId, long amountMinor, string? idempotencyKey = null) =>
         new(HttpMethod.Post, "/payments")
         {
@@ -64,4 +133,6 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     private sealed record PaymentResponse(Guid PaymentId);
 
     private sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
+
+    private sealed record SettlementResponse(Guid EntryId, bool Settled);
 }
