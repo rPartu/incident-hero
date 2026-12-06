@@ -1,0 +1,23 @@
+### Saved queries against the telemetry backends (Loki, Prometheus, Tempo). Start the AppHost first:
+###   dotnet run --project src/IncidentHero.AppHost
+### then run these one at a time from Visual Studio, VS Code (REST Client) or Rider.
+###
+### Grafana (port 3000) is the only backend the AppHost exposes, so every query goes through its
+### datasource proxy: /api/datasources/proxy/uid/<datasource>/<backend API path>. The AppHost turns
+### on anonymous access, so no login is needed. Post a few payments from requests.http first, and wait
+### a minute or two: services export metrics about once a minute.
+
+@grafana = http://localhost:3000
+
+### Logs: payments-api, last 15 minutes (LogQL). Each line carries its trace_id as structured metadata (filter on it with | trace_id="...")
+GET {{grafana}}/api/datasources/proxy/uid/loki/loki/api/v1/query_range?query=%7Bservice_name%3D%22payments-api%22%7D&since=15m&limit=20
+
+### Latency: p95 request duration per service (PromQL). One series per service with an HTTP server
+GET {{grafana}}/api/datasources/proxy/uid/prometheus/api/v1/query?query=histogram_quantile(0.95%2C sum by (le%2C service_name) (rate(http_server_request_duration_seconds_bucket%5B5m%5D)))
+
+### Queue depth: messages waiting in the settlement and settlement-dead-letter queues (PromQL)
+GET {{grafana}}/api/datasources/proxy/uid/prometheus/api/v1/query?query=sum by (queue) (rabbitmq_detailed_queue_messages_ready)
+
+### Trace by ID: paste a trace_id from a log line returned by the first query
+@traceId = 00000000000000000000000000000000
+GET {{grafana}}/api/datasources/proxy/uid/tempo/api/traces/{{traceId}}

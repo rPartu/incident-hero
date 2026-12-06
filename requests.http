@@ -52,7 +52,7 @@ GET {{ledger}}/accounts/acc-unknown/balance
 
 ############################ payments-api ############################
 
-### Valid payment: 201 with a payment ID; one trace in the dashboard covers both services
+### Valid payment: 201 with a payment ID; one trace in Grafana covers both services
 POST {{payments}}/payments
 Content-Type: application/json
 Idempotency-Key: pay-1

@@ -16,6 +16,34 @@ var ledgerDb = postgres.AddDatabase("ledgerdb");
 var rabbitMq = builder.AddRabbitMQ("rabbitmq")
     .WithManagementPlugin();
 
+// Grafana, Loki, Prometheus, Tempo and an OpenTelemetry collector in one container. The services
+// send their telemetry here instead of the Aspire dashboard (which still shows resource state, health
+// and console output), so the agent can query it by API.
+// Pinned to a version so an image upgrade can't silently change the collector config.
+// The bind mounts add a collector receiver that scrapes RabbitMQ's queue depth (see
+// grafana/otelcol-rabbitmq.yaml) and load one dashboard at startup (request rate, errors, latency
+// and queue depth).
+// Anonymous access as Admin means no login anywhere: fine because Aspire listens on port 3000 on
+// localhost only. Don't copy this to a host other people can reach.
+var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
+    .WithHttpEndpoint(port: 3000, targetPort: 3000, name: "grafana")
+    .WithEndpoint(targetPort: 4317, scheme: "http", name: "otlp")
+    .WithBindMount("../../grafana/otelcol-rabbitmq.yaml", "/otel-lgtm/otelcol-rabbitmq.yaml", isReadOnly: true)
+    .WithBindMount("../../grafana/dashboards.yaml", "/otel-lgtm/grafana/conf/provisioning/dashboards/incident-hero.yaml", isReadOnly: true)
+    .WithBindMount("../../grafana/dashboards", "/otel-lgtm/incident-hero-dashboards", isReadOnly: true)
+    .WithEnvironment("OTELCOL_EXTRA_ARGS", "--config=file:/otel-lgtm/otelcol-rabbitmq.yaml")
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ENABLED", "true")
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
+    .WaitFor(rabbitMq);
+
+// Overrides the OTLP endpoint Aspire sets for each project (its own dashboard). The collector
+// listens for gRPC on 4317, so the protocol is set to match.
+void SendTelemetryToGrafana<T>(IResourceBuilder<T> service) where T : IResourceWithEnvironment
+{
+    service.WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", grafana.GetEndpoint("otlp"))
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
+}
+
 // The resource names below become service.name in all telemetry. Recorded snapshots and lessons
 // depend on them, so don't rename them.
 var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.csproj")
@@ -24,14 +52,18 @@ var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.cspr
 
 // WithReference injects ledger-api's address into payments-api's configuration, which is what
 // service discovery resolves "https+http://ledger-api" from.
-builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
+var payments = builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
     .WithReference(ledger)
     .WithReference(rabbitMq)
     .WaitFor(rabbitMq);
 
-builder.AddDotnetProject("settlement-worker", "../SettlementWorker/SettlementWorker.csproj")
+var settlement = builder.AddDotnetProject("settlement-worker", "../SettlementWorker/SettlementWorker.csproj")
     .WithReference(ledger)
     .WithReference(rabbitMq)
     .WaitFor(rabbitMq);
+
+SendTelemetryToGrafana(ledger);
+SendTelemetryToGrafana(payments);
+SendTelemetryToGrafana(settlement);
 
 builder.Build().Run();

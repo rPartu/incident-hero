@@ -12,8 +12,8 @@ builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 builder.AddRabbitMQClient("rabbitmq");
 
-// Logs each request and response, bodies included, as one log record so they show up under
-// Structured logs in the Aspire dashboard. Fine for the local lab; not something to keep in production.
+// Logs each request and response, bodies included, as one log record so they show up as
+// log lines in Grafana. Fine for the local lab; not something to keep in production.
 builder.Services.AddHttpLogging(o =>
 {
     o.LoggingFields = HttpLoggingFields.RequestPropertiesAndHeaders | HttpLoggingFields.RequestBody

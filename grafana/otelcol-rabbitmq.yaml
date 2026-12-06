@@ -1,0 +1,22 @@
+# Extra collector config, merged over the default one in the grafana/otel-lgtm image.
+# Adds one receiver: it scrapes RabbitMQ's per-queue message counts (including the dead-letter
+# queue) so queue depth is in Prometheus even when settlement-worker is stopped.
+#
+# Merging replaces lists instead of appending, so the metrics pipeline lists every receiver again,
+# including the two the image already has.
+receivers:
+  prometheus/rabbitmq:
+    config:
+      scrape_configs:
+        - job_name: rabbitmq
+          scrape_interval: 5s
+          metrics_path: /metrics/detailed
+          params:
+            family: [queue_coarse_metrics]
+          static_configs:
+            - targets: ["rabbitmq:15692"]
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp, prometheus/collector, prometheus/rabbitmq]

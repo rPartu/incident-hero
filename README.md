@@ -68,7 +68,7 @@ Prerequisites:
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
-Start the lab (payments-api, ledger-api, settlement-worker, RabbitMQ and the Aspire dashboard):
+Start the lab (payments-api, ledger-api, settlement-worker, RabbitMQ, Grafana and the Aspire dashboard):
 
 ```bash
 dotnet run --project src/IncidentHero.AppHost
@@ -76,15 +76,16 @@ dotnet run --project src/IncidentHero.AppHost
 
 The first run asks to trust the ASP.NET Core development certificate, because the services and
 the dashboard use https. The console prints the dashboard link, including a login token. Open it
-to see the services running, and their logs, traces and metrics. The RabbitMQ resource's details
+to see the services running and their console output. Logs, traces and metrics don't go to the
+Aspire dashboard; they go to Grafana (see below). The RabbitMQ resource's details
 pane has the management UI's address, where you can see the `settlement` and
 `settlement-dead-letter` queues and publish messages by hand.
 
 Then send requests from [`requests.http`](requests.http) with Visual Studio, VS Code (REST Client
 extension) or Rider. It has one request per scenario, each with the expected result in its
-comment. For example, post the "Valid payment" request, then open **Traces** in the dashboard:
-one trace covers payments-api, ledger-api and settlement-worker, including a database span for the
-ledger's query. payments-api publishes a `PaymentAccepted` message to the `settlement` queue right
+comment. For example, post the "Valid payment" request, then open Grafana (below) and look for
+its trace under **Explore**, **Tempo**: one trace covers payments-api, ledger-api and
+settlement-worker, including a database span for the ledger's query. payments-api publishes a `PaymentAccepted` message to the `settlement` queue right
 after writing the ledger entry; settlement-worker consumes it and marks the entry settled. A
 message that can't be processed is redelivered until it hits the queue's delivery limit, then moves
 to the `settlement-dead-letter` queue instead of looping forever.
@@ -101,6 +102,23 @@ restart. To start a recording from a clean ledger, stop the AppHost first, then 
 ```bash
 docker volume rm incident-hero-ledgerdb-data
 ```
+
+## Telemetry
+
+The services send logs, traces and metrics to one `grafana/otel-lgtm` container (Grafana, Loki,
+Prometheus, Tempo and an OpenTelemetry collector). It's the same data the incident agent will query
+by API later.
+
+- Grafana: <http://localhost:3000> (no login needed). The **Incident Hero overview**
+  dashboard shows request rate, error rate and p95 latency per service, and the depth of the
+  `settlement` and `settlement-dead-letter` queues. Metrics are exported about once a minute, so the
+  panels trail the traffic by a minute or two.
+- [`telemetry.http`](telemetry.http) has saved queries against Loki (LogQL), Prometheus (PromQL) and
+  Tempo, sent through Grafana's datasource proxy. Take a `trace_id` from a log line and paste it
+  into the last request to open that trace.
+- Queue depth is scraped from RabbitMQ by the collector, so it keeps working when
+  settlement-worker is stopped. The extra collector config and the dashboard live in
+  [`grafana/`](grafana).
 
 ## Quality gates
 

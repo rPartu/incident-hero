@@ -6,7 +6,7 @@
 //   - OpenTelemetry tracing: spans from this app's own ActivitySource, ASP.NET Core server spans
 //     (except /health and /alive) and HttpClient client spans.
 //   - An OTLP exporter for all three, but only when OTEL_EXPORTER_OTLP_ENDPOINT is set
-//     (the AppHost sets it to the dashboard).
+//     (the AppHost sets it to Grafana's collector).
 //   - A health check named "self", tagged "live", that always reports healthy.
 //   - Service discovery, so names like https+http://ledger-api resolve to real addresses.
 //   - On every HttpClient: the standard resilience handler (timeouts, retries, circuit breaker)
