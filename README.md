@@ -68,7 +68,7 @@ Prerequisites:
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
-Start the lab (payments-api, ledger-api, settlement-worker, RabbitMQ, Grafana and the Aspire dashboard):
+Start the lab (payments-api, ledger-api, settlement-worker, the load generator, RabbitMQ, Grafana and the Aspire dashboard):
 
 ```bash
 dotnet run --project src/IncidentHero.AppHost
@@ -119,6 +119,29 @@ by API later.
 - Queue depth is scraped from RabbitMQ by the collector, so it keeps working when
   settlement-worker is stopped. The extra collector config and the dashboard live in
   [`grafana/`](grafana).
+
+## Load
+
+The AppHost starts a `load-generator` that posts payments to payments-api at a steady rate, so the
+lab always has traffic and every recording has a healthy baseline to compare a fault against. It
+doesn't wait for responses, so a slow system shows up as higher latency, not as a lower send rate.
+It doesn't retry either.
+
+| Setting | Default | Where |
+| --- | --- | --- |
+| Payments per second | 20 | `paymentsPerSecond` in `AppHost.cs` (`Load__PaymentsPerSecond`) |
+| Accounts | 50 | `accountCount` in `AppHost.cs` (`Load__AccountCount`) |
+
+At the default rate the ledger gains about 12,000 entries and Loki about 50,000 log lines every
+10 minutes. The generator doesn't run under `dotnet test`. To start from an empty ledger, use the
+volume-wipe command above.
+
+To check the achieved rate, count the generator's HTTP client calls to payments-api in Prometheus
+(the generator's own telemetry export also shows up as a client call, so filter on https):
+
+```promql
+sum(rate(http_client_request_duration_seconds_count{service_name="load-generator",url_scheme="https"}[2m]))
+```
 
 ## Quality gates
 

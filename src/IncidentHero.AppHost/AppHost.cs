@@ -66,4 +66,20 @@ SendTelemetryToGrafana(ledger);
 SendTelemetryToGrafana(payments);
 SendTelemetryToGrafana(settlement);
 
+// Steady payment traffic, so there is always a healthy baseline to compare a fault against.
+// Skipped in tests, which would otherwise get this traffic on top of their own.
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    const int paymentsPerSecond = 20;
+    const int accountCount = 50;
+
+    var loadGenerator = builder.AddDotnetProject("load-generator", "../LoadGenerator/LoadGenerator.csproj")
+        .WithReference(payments)
+        .WaitFor(payments)
+        .WithEnvironment("Load__PaymentsPerSecond", paymentsPerSecond.ToString())
+        .WithEnvironment("Load__AccountCount", accountCount.ToString());
+
+    SendTelemetryToGrafana(loadGenerator);
+}
+
 builder.Build().Run();

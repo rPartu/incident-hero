@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LedgerApi\LedgerApi.csproj" />
+    <ProjectReference Include="..\LoadGenerator\LoadGenerator.csproj" />
     <ProjectReference Include="..\PaymentsApi\PaymentsApi.csproj" />
     <ProjectReference Include="..\SettlementWorker\SettlementWorker.csproj" />
   </ItemGroup>
