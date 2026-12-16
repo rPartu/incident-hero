@@ -11,7 +11,7 @@
 - [x] 2.2 Add `ProviderClient` with `AuthorizeAsync` (it forwards the `Idempotency-Key` header) and its resilience settings block: 1 s per attempt, 3 s total, 2 retries. Reference the provider from payments-api in the AppHost, call it before `RecordEntryAsync`, and map provider failures to a 502 "Payment provider unavailable" with an error log naming the provider. Keep `AddMeter("Polly")` in ServiceDefaults. Verify a posted payment returns 201, WireMock's request log shows one `/authorize` call carrying the key, and the payment's trace in Tempo has a client span to `payment-provider`
 - [x] 2.3 Add payment tests: a healthy provider gives 201 after one authorisation; a failing provider gives a 5xx with no payment ID and an unchanged balance; an invalid payment (amount 0, missing key) makes no provider call. Verify they pass with the existing suite
 - [x] 2.4 Add the provider-timeouts regression test, which posts the 10 s delay, then one payment with a 10 s client timeout, and asserts a 5xx within 3 s (plus a small margin) and at most 3 `/authorize` requests for its key. Add a telemetry test that polls Tempo until the payment's trace shows 3 client spans to the provider, and Loki until the retry and timeout warnings appear. Verify both pass
-- [ ] 2.5 Update the README (the new `payment-provider` resource, port 9091, the payment flow now going through the provider) and add a provider-failure request to `requests.http`. Verify the README's run steps still work as written
+- [x] 2.5 Update the README (the new `payment-provider` resource, port 9091, the payment flow now going through the provider) and add a provider-failure request to `requests.http`. Verify the README's run steps still work as written
 
 ## 3. Scenario harness
 

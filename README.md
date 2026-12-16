@@ -68,7 +68,7 @@ Prerequisites:
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
-Start the lab (payments-api, ledger-api, settlement-worker, the load generator, RabbitMQ, Grafana and the Aspire dashboard):
+Start the lab (payments-api, ledger-api, settlement-worker, the load generator, the stubbed payment provider, RabbitMQ, Grafana and the Aspire dashboard):
 
 ```bash
 dotnet run --project src/IncidentHero.AppHost
@@ -84,8 +84,10 @@ pane has the management UI's address, where you can see the `settlement` and
 Then send requests from [`requests.http`](requests.http) with Visual Studio, VS Code (REST Client
 extension) or Rider. It has one request per scenario, each with the expected result in its
 comment. For example, post the "Valid payment" request, then open Grafana (below) and look for
-its trace under **Explore**, **Tempo**: one trace covers payments-api, ledger-api and
-settlement-worker, including a database span for the ledger's query. payments-api publishes a `PaymentAccepted` message to the `settlement` queue right
+its trace under **Explore**, **Tempo**: one trace covers payments-api, its call to the payment
+provider, ledger-api and settlement-worker, including a database span for the ledger's query.
+payments-api asks the payment provider to authorise each payment before the ledger records it, and
+publishes a `PaymentAccepted` message to the `settlement` queue right
 after writing the ledger entry; settlement-worker consumes it and marks the entry settled. A
 message that can't be processed is redelivered until it hits the queue's delivery limit, then moves
 to the `settlement-dead-letter` queue instead of looping forever.
@@ -102,6 +104,22 @@ restart. To start a recording from a clean ledger, stop the AppHost first, then 
 ```bash
 docker volume rm incident-hero-ledgerdb-data
 ```
+
+## Payment provider
+
+The lab's third-party payment provider is a stub: a [WireMock.Net](https://github.com/WireMock-Net/WireMock.Net)
+container (`payment-provider` in the dashboard) on <http://localhost:9091>. It answers
+`POST /authorize` with success. Like a real third party it sends no telemetry, so what you see of it
+comes from payments-api's side of the calls.
+
+payments-api gives the provider a fixed budget: 1 s per attempt, 3 s in total, 2 retries 100 ms
+apart. A slow or failing provider fails the payment with a 502 within 3 s, rather than holding the
+request open.
+
+WireMock's admin API at <http://localhost:9091/__admin> changes how the provider answers while the
+lab runs. That's how scenario triggers slow it down, and how [`requests.http`](requests.http)
+switches its errors on and off. `GET /__admin/requests` lists the calls it has received. Restarting
+the lab resets it.
 
 ## Telemetry
 
