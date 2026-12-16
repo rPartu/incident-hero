@@ -1,0 +1,225 @@
+# Design: Add the scenario harness and the provider-timeouts scenario
+
+## Context
+payments-api calls ledger-api through a typed `HttpClient`. ServiceDefaults gives every client the
+standard resilience handler (`ConfigureHttpClientDefaults`), with its default settings: a 10 s
+timeout per attempt, a 30 s total, 3 retries and a circuit breaker. Nothing in the lab is a third
+party, and nothing can plant a fault. See proposal.md for why, and the three delta specs for the
+required behaviour.
+
+The scenario's value depends on one thing: **with the fault active, the telemetry must point at
+the cause.** An agent (or a person following the runbook) must be able to get from "payments are
+slow" to "payments-api's provider client waits too long and retries too much", using only what
+Grafana shows. Most decisions below serve that.
+
+## Goals / Non-Goals
+
+**Goals:**
+- A fault that looks like a real provider incident, and that the telemetry pins on one component
+  (payments-api) and one cause (its provider client's timeout and retry settings).
+- A harness small enough to read in one sitting, built the same way for the next two scenarios.
+
+**Non-Goals:**
+- A generic scenario format or plugin system. Three scenarios don't justify one.
+- Starting or stopping the lab from the harness. You start the AppHost yourself, as you do now.
+
+## Decisions
+
+### Provider: a WireMock.Net container from `WireMock.Net.Aspire`
+`builder.AddWireMock("payment-provider", port: 9091)` in the AppHost, with
+`.WithImageTag("2.36.0")` so the image can't change under the scenario. The image's default tag is
+`latest`. A C# mapping posted at startup (`WithApiMappingBuilder`) answers `POST /authorize` with
+200 and a small JSON body. payments-api gets `.WithReference(provider)`, so
+`https+http://payment-provider` resolves through service discovery like ledger-api does. A container
+starts with no state, which meets the "provider starts healthy" requirement for free.
+
+The fixed host port (9091) is there for the harness. Aspire assigns other ports at random, and the
+trigger needs a known address for WireMock's admin API (`/__admin`). Grafana already uses a fixed
+port for the same reason. `DistributedApplicationTestingBuilder` still randomises ports in tests, so
+the test classes running in parallel don't clash.
+
+Alternatives: our own ASP.NET service (more code, and it would send telemetry a real provider
+doesn't), and the Java `wiremock/wiremock` image (bigger, and its stubs are JSON). See the proposal.
+
+### payments-api: a `ProviderClient` with its own resilience settings
+A typed `ProviderClient`, built like `LedgerClient`, with one method: `AuthorizeAsync`. The payment
+endpoint calls it before `RecordEntryAsync`. A provider failure is handled the same way as a ledger
+failure, with its own log line and problem title:
+- `HttpRequestException`, or Polly's `ExecutionRejectedException` (a timeout or an open circuit),
+  gives a 502 titled "Payment provider unavailable".
+- It also logs an error naming the provider: `Payment provider could not authorise payment for
+  account {AccountId}`.
+
+The client's resilience settings get their own block in `Program.cs`, configured as named options
+for this client's standard handler:
+- the attempt timeout is 1 s;
+- the total timeout is 3 s;
+- there are 2 retries, so at most 3 calls per payment.
+
+That gives the specs' budget. Configuring the existing handler, instead of adding a second
+`AddStandardResilienceHandler`, matters. A second handler would stack two pipelines, so two sets
+of retries would multiply. Task 1 checks the options name (`"ProviderClient-standard"`) before
+anything depends on it.
+
+Alternative: put the numbers in `appsettings.json`. Rejected for now. In code, the defect and the
+fix are a diff the agent can read, review and keep small, and the numbers can't drift apart in
+three appsettings files.
+
+### The defect: "give the slow provider more time"
+The defect patch changes that settings block the way a well-meaning engineer might after a
+provider blip, with a comment saying so:
+- the attempt timeout goes up to 10 s;
+- the total timeout goes up to 60 s;
+- retries go up to 5.
+
+The breaker's sampling duration is raised to 120 s with them, because the options validation
+requires it to be at least twice the attempt timeout. Nothing else in the patch looks wrong. The
+code builds, all other tests pass, and with a healthy provider nothing changes. The bug only shows
+when the provider slows down. That is what makes it a realistic incident rather than a planted typo.
+
+Under the trigger (each provider call takes 10 s) at baseline load (20 payments/s):
+- Each payment now holds its request open for up to 60 s and makes up to 6 provider calls, each
+  timing out.
+- In-flight requests and provider calls pile up. Client calls to the provider run at up to 6 times
+  the payment rate.
+- The circuit breaker eventually opens and fails calls fast for a few seconds, then lets traffic
+  through again. That gives a sawtooth of slow failures and fast failures, which the runbook
+  explains so it isn't mistaken for the fix working.
+
+The reference fix restores the 1 s / 3 s / 2-retry block and removes the comment. Alternatives:
+- **Deleting the settings block, so the defaults apply (10 s / 30 s / 3 retries).** Rejected.
+  The bug becomes "something is missing", which is harder to see in a diff, and the defaults
+  aren't obviously wrong.
+- **Breaking the call itself, for example with no cancellation.** Rejected. That isn't a
+  configuration mistake, which is the category this scenario stands for.
+
+### The evidence the fault leaves
+This is what the agent and the runbook have to work from. It is listed here so the
+implementation is checked against it:
+- **Metrics:**
+  - payments-api's `http.server.request.duration` p95 jumps from under 500 ms to tens of seconds.
+  - Client-side `http.client.request.duration` to `payment-provider` shows long, timing-out
+    attempts.
+  - `http.client.active_requests` climbs.
+- **Polly metrics:** `resilience.polly.strategy.events`, with the event names (`OnRetry`,
+  `OnTimeout`, `OnCircuitOpened`) as tags. This needs `AddMeter("Polly")` in ServiceDefaults. It's
+  one line, and it's the clearest single signal that retries are piling up. Task 1 checks the meter
+  name in Prometheus.
+- **Traces:** each payment trace shows several sibling client spans to the provider, each ending
+  at the attempt timeout. The retry pattern is visible in one trace.
+- **Logs:**
+  - Polly's warnings for retries and timeouts.
+  - The new "Payment provider could not authorise payment" error.
+  - No log lines at all from the provider, so the slowness only shows from the client side, as
+    with a real third party.
+- **What stays healthy:** ledger-api latency, settlement and queue depth. These rule out the
+  look-alike causes (the database, the queue) that the next two scenarios use.
+
+### Harness: a console project, `src/ScenarioHarness`
+It is a small console app in the solution, run with
+`dotnet run --project src/ScenarioHarness -- <apply|trigger|reset> [scenario]`. Each command is a
+short method:
+- **`apply`** runs `git worktree add --detach ../incident-hero-scenario HEAD`, then `git apply`
+  with the defect patch, then prints the command that starts the lab from the worktree. It stops
+  if the worktree already exists. If the patch fails, it removes the worktree before stopping.
+- **`trigger provider-timeouts`** posts the scenario's `trigger.json` (a WireMock mapping for
+  `POST /authorize` with a 10 s delay and a higher priority than the default stub) to
+  `http://localhost:9091/__admin/mappings`. A refused connection means the lab isn't running, and
+  produces the spec's message.
+- **`reset`** runs `git worktree remove --force` on the worktree.
+
+Each scenario's trigger is a few lines of plain C# in the harness: a `switch` on the scenario
+name. The other two scenarios' triggers are different kinds of action (raise the load, publish a
+poison message), so sharing a data format between them would only add rules to learn.
+
+Alternatives:
+- **A file-based C# app (`dotnet run harness.cs`).** It needs no project file, but it sits outside
+  the solution, so `dotnet build` and `dotnet format` would never check it. A project gets the
+  quality gates for free.
+- **A PowerShell script.** It runs on any OS, but it's a second language in a C# repo.
+
+### Scenario folder layout
+```
+scenarios/provider-timeouts/
+  defect.patch     the bug, as `git diff` output against main
+  fix.patch        the reference fix, applies on top of defect.patch
+  trigger.json     the WireMock mapping the trigger posts
+  runbook.md       symptoms, where to look, root cause, fix
+```
+The worktree sits beside the repo (`../incident-hero-scenario`), not inside it, so nested project
+files never confuse `dotnet build`, `dotnet format` or `git status` in the main checkout. You
+create the patches by committing the bug, then the fix, in a scratch worktree, and saving each
+`git diff`.
+
+### Tests
+Two new test classes, each with its own `AppHostFixture`. Each class gets its own AppHost and its
+own provider, so one test's trigger can't slow another's payments.
+- **`ProviderTimeoutsRegressionTest`**:
+  1. Posts the 10 s delay mapping to its own provider's admin endpoint.
+  2. Posts one payment with a 10 s client timeout.
+  3. Asserts a 5xx within 3 s (plus a small margin for the test runner).
+  4. Asserts at most 3 requests for that payment in WireMock's request log
+     (`/__admin/requests`), matched by the Idempotency-Key header that payments-api forwards.
+
+  With the defect, the payment takes up to 60 s, so the client gives up at 10 s and the test
+  fails. With the fix, it passes. One payment is far below the breaker's minimum throughput (100),
+  so the breaker can't hide the timing.
+- **`ScenarioPatchTests`**, for each scenario folder:
+  1. Creates a temporary worktree.
+  2. Checks the defect patch with `git apply --check`, applies it, then checks the fix the same
+     way.
+  3. Removes the worktree.
+
+  It needs only `git`, which CI has.
+
+A test for the full "defect fails, fix passes" pair would have to build and run a second copy of
+the lab inside a test. That is done by hand in the verification task, not in CI.
+
+## Under the hood
+- **The standard resilience handler** is a Polly pipeline wrapped around each outgoing HTTP call,
+  with five layers from outside in: rate limiter, total timeout, retry, circuit breaker, attempt
+  timeout.
+  - The attempt timeout cancels one try, and the retry then starts another.
+  - The total timeout caps all tries together.
+  - So the worst-case wait is `min(total, (retries + 1) × attempt + backoff)`, and the worst-case
+    load on the provider is `retries + 1` calls per request. The defect raises both.
+  - The circuit breaker counts failures over a sampling window. Above the failure ratio, and with
+    enough calls, it opens and rejects calls instantly for the break duration.
+  - Settings are named options: `"<client name>-standard"`. A typed client is named after its
+    type.
+- **Polly telemetry** comes with `Microsoft.Extensions.Http.Resilience`:
+  - Every retry, timeout and breaker change is logged and counted on the `Polly` meter.
+  - OpenTelemetry only exports meters it has been told about, hence `AddMeter("Polly")`.
+- **WireMock** matches each request against its mappings, highest priority first, and replies
+  with the matched response, after any configured delay.
+  - The admin API (`/__admin/mappings`, `/__admin/requests`) adds mappings and lists received
+    requests while the server runs. That is both the trigger and the test's call counter.
+  - `WireMock.Net.Aspire` runs the container, waits for its health check, and posts the C#
+    mappings once it's up.
+- **git worktree** checks out a second working copy that shares the repository's objects and
+  history. It's fast, needs no clone, and `git worktree remove` deletes it cleanly. `git apply`
+  applies a `git diff` without committing, and `--check` tries it without changing anything.
+- **Aspire service discovery**: `WithReference(provider)` puts the provider's address into
+  payments-api's configuration (`services__payment-provider__http__0`). `https+http://` names
+  prefer HTTPS when the resource has it. WireMock only serves HTTP, so HTTP is used.
+
+## Risks / Trade-offs
+- [`WireMock.Net.Aspire` is built against Aspire 13.6, and a future Aspire major may break it
+  before WireMock.Net catches up] → it was checked with Aspire 17. Dependabot's build would show a
+  break, and the fallback is `AddContainer` with the same image and admin API, with no other
+  design change.
+- [The circuit breaker masks the slowness in bursts, so the symptoms are less clear-cut] → that's
+  real behaviour, and worth the agent learning. The runbook describes the sawtooth, and the
+  regression test stays below the breaker's minimum throughput.
+- [Port 9091 may already be in use on the desktop] → it's one constant in the AppHost and the
+  harness. Change both if needed.
+- [The main lab and the scenario lab can't run at the same time, because the fixed ports (3000,
+  9091) clash] → run one at a time. The harness prints this when it applies a scenario.
+- [The Postgres data volume is shared between the main and scenario labs] → harmless for this
+  scenario, which writes no different data. Revisit for missing-index, which changes the schema.
+- [The regression test is visible to a future agent working in the worktree] → out of scope until
+  phase 4 (see the proposal).
+
+## Migration Plan
+Nothing to migrate. The provider is new and payments-api starts calling it in the same change. To
+roll back, revert the change: no data or schema is touched.
