@@ -79,6 +79,8 @@ var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.cspr
 // service discovery resolves "https+http://ledger-api" from.
 var payments = builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
     .WithReference(ledger)
+    .WithReference(provider)
+    .WaitFor(provider)
     .WithReference(rabbitMq)
     .WaitFor(rabbitMq);
 

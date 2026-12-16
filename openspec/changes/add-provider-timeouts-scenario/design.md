@@ -50,16 +50,28 @@ failure, with its own log line and problem title:
 - It also logs an error naming the provider: `Payment provider could not authorise payment for
   account {AccountId}`.
 
-The client's resilience settings get their own block in `Program.cs`, configured as named options
-for this client's standard handler:
+The client's resilience settings get their own block in `Program.cs`. It removes the handler
+ServiceDefaults gave the client, then adds the client's own:
+`.RemoveAllResilienceHandlers().AddStandardResilienceHandler(options => ...)`.
 - the attempt timeout is 1 s;
 - the total timeout is 3 s;
-- there are 2 retries, so at most 3 calls per payment.
+- there are 2 retries, 100 ms apart, so at most 3 calls per payment.
 
-That gives the specs' budget. Configuring the existing handler, instead of adding a second
-`AddStandardResilienceHandler`, matters. A second handler would stack two pipelines, so two sets
-of retries would multiply. Task 1 checks the options name (`"ProviderClient-standard"`) before
-anything depends on it.
+That gives the specs' budget. Task 2.1 checked how to get there with a throwaway client against a
+server that never answers in time:
+- **Named options don't work here.** The handler ServiceDefaults adds through
+  `ConfigureHttpClientDefaults` reads the options named `"-standard"`, shared by every client.
+  Options named `"ProviderClient-standard"` are never read, and the client keeps the defaults:
+  30 s and up to 4 calls.
+- **Adding a second handler doesn't work either.** It would stack two pipelines, so two sets of
+  retries would multiply.
+- **Removing the shared handler, then adding the client's own, works.** The probe saw one
+  pipeline reading `"ProviderClient-standard"`: 3 calls, and a timeout at 3.0 s, every run.
+  `RemoveAllResilienceHandlers` is marked experimental (`EXTEXP0001`), so `Program.cs` opts in
+  with a `#pragma` and a comment saying why.
+- **The retry delay has to be short.** With the default backoff (about 2 s, growing), only one
+  call fits in 3 s and the retries never happen. At 100 ms, 3 attempts fit, which is what makes
+  "at most 3 calls" and the spec's "3 client spans" real.
 
 Alternative: put the numbers in `appsettings.json`. Rejected for now. In code, the defect and the
 fix are a diff the agent can read, review and keep small, and the numbers can't drift apart in
@@ -103,8 +115,10 @@ implementation is checked against it:
   - `http.client.active_requests` climbs.
 - **Polly metrics:** `resilience.polly.strategy.events`, with the event names (`OnRetry`,
   `OnTimeout`, `OnCircuitOpened`) as tags. This needs `AddMeter("Polly")` in ServiceDefaults. It's
-  one line, and it's the clearest single signal that retries are piling up. Task 1 checks the meter
-  name in Prometheus.
+  one line, and it's the clearest single signal that retries are piling up. Task 2.1 confirmed the
+  meter (`Polly`) and its instruments (`resilience.polly.strategy.events`,
+  `resilience.polly.strategy.attempt.duration`, `resilience.polly.pipeline.duration`). Prometheus
+  adds `_total` to the counter.
 - **Traces:** each payment trace shows several sibling client spans to the provider, each ending
   at the attempt timeout. The retry pattern is visible in one trace.
 - **Logs:**
@@ -185,8 +199,10 @@ the lab inside a test. That is done by hand in the verification task, not in CI.
     load on the provider is `retries + 1` calls per request. The defect raises both.
   - The circuit breaker counts failures over a sampling window. Above the failure ratio, and with
     enough calls, it opens and rejects calls instantly for the break duration.
-  - Settings are named options: `"<client name>-standard"`. A typed client is named after its
-    type.
+  - Settings are named options. A handler added to one client reads `"<client name>-standard"`
+    (a typed client is named after its type). The handler added to every client through
+    `ConfigureHttpClientDefaults` reads `"-standard"`, so it can't be tuned for one client:
+    that client has to remove it and add its own.
 - **Polly telemetry** comes with `Microsoft.Extensions.Http.Resilience`:
   - Every retry, timeout and breaker change is logged and counted on the `Polly` meter.
   - OpenTelemetry only exports meters it has been told about, hence `AddMeter("Polly")`.
