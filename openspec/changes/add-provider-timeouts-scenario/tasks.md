@@ -21,9 +21,9 @@
 
 ## 4. The provider-timeouts scenario
 
-- [ ] 4.1 In a scratch worktree, commit the defect (10 s per attempt, 60 s total, 5 retries, 120 s breaker sampling, and the "give the slow provider more time" comment), then the reference fix, and save each `git diff` as `defect.patch` and `fix.patch`. Verify both pass `git apply --check` in order, and that the code with the defect and the fix applied matches main
-- [ ] 4.2 Add `ScenarioPatchTests`. For each folder under `scenarios/`, it creates a temporary worktree, checks and applies the defect, checks the fix on top, and removes the worktree. Verify it passes, and that it fails naming the scenario when `defect.patch` is edited to no longer apply
-- [ ] 4.3 Run the regression test with the defect applied in the scenario worktree and confirm it fails. Apply the fix there and confirm it passes. Verify by recording both results in the change's notes for the phase 0 post
+- [x] 4.1 In a scratch worktree, commit the defect (10 s per attempt, 60 s total, 5 retries, 120 s breaker sampling, and the "give the slow provider more time" comment), then the reference fix, and save each `git diff` as `defect.patch` and `fix.patch`. Verify both pass `git apply --check` in order, and that the code with the defect and the fix applied matches main
+- [x] 4.2 Add `ScenarioPatchTests`. For each folder under `scenarios/`, it creates a temporary worktree, checks and applies the defect, checks the fix on top, and removes the worktree. Verify it passes, and that it fails naming the scenario when `defect.patch` is edited to no longer apply
+- [x] 4.3 Run the regression test with the defect applied in the scenario worktree and confirm it fails. Apply the fix there and confirm it passes. Verify by recording both results in the change's notes for the phase 0 post
 - [ ] 4.4 Trigger the fault under baseline load and write `runbook.md` from what the lab actually shows:
   - **Symptoms**, with real numbers: p95, error rate, outgoing provider request rate and the circuit-breaker sawtooth.
   - **Where to look:** the dashboard panels, the Polly events PromQL query, the "Payment provider could not authorise payment" LogQL query, and a payment's trace.

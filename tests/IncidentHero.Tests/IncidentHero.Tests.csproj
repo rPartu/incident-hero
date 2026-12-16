@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\IncidentHero.AppHost\IncidentHero.AppHost.csproj" />
+    <ProjectReference Include="..\..\src\ScenarioHarness\ScenarioHarness.csproj" />
   </ItemGroup>
 
   <ItemGroup>

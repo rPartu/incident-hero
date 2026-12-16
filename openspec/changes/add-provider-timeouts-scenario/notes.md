@@ -1,0 +1,60 @@
+# Notes for the phase 0 post
+
+Results recorded while implementing the change, to draw on when writing it up.
+
+## The regression test separates the defect from the fix (task 4.3)
+
+Run in the scenario worktree (`../incident-hero-scenario`), on top of the commit that added the
+patches, with:
+
+```bash
+dotnet test tests/IncidentHero.Tests --filter "FullyQualifiedName~ProviderTimeoutsTests.Slow_provider_fails"
+```
+
+| Code | Result | Time | Message |
+| --- | --- | --- | --- |
+| Defect applied (`apply provider-timeouts`) | Failed | 12 s | payments-api did not answer within 10 s: it is waiting on the slow provider instead of failing fast. |
+| Defect, then `fix.patch` applied | Passed | 16 s | |
+| Main (no patches) | Passed | | Part of the full suite, every run |
+
+With the fix applied, `git status` in the worktree showed no changes: the defect plus the fix is
+exactly the main code.
+
+The 12 s for the failure is the test's own 10 s client timeout plus the AppHost start. With the
+defect, the payment itself would have held the request for up to 60 s.
+
+## The patches stay applicable (task 4.2)
+
+`ScenarioPatchTests` passes on the main code. With one context line of `defect.patch` edited, it
+fails with:
+
+> Scenario 'provider-timeouts': defect.patch no longer applies to the current code. Regenerate it
+> as described in the scenario's runbook. git said: error: patch failed: src/PaymentsApi/Program.cs:38
+
+## What the fault looks like under baseline load (task 4.4, first run)
+
+The lab ran from the scenario worktree with the load generator at 20 payments/s. Each lab got
+5 minutes of baseline, then `trigger provider-timeouts`, then one Prometheus sample a minute.
+Rates are over 5 minutes unless marked 1m.
+
+| Signal | Baseline | Defect, triggered | Fix, triggered |
+| --- | --- | --- | --- |
+| payments-api p95 | 21 ms | 10 s from the first minute (the histogram's top bucket, so ">= 10 s") | 5 ms |
+| payments-api 5xx rate | 0 | 14% at 1 min, about 96% from 5 min | 20% at 1 min, 100% from 5 min |
+| Payments slower than 10 s | none | about 5% (0.86 of 18/s), the rest fail in under 5 ms | none |
+| Provider calls (1m rate) | 20/s | 15.7/s, then 0.05-11/s in bursts | 2/s, then a steady 0.17/s |
+| Provider calls in flight | 1 | 1-2, spiking to about 200 when the breaker closes | 1 |
+| Polly `OnTimeout` per minute | 0 | 777, 518, then 3 while open, 244-543 in bursts | 119, then a steady 10 |
+| Polly `OnCircuitOpened` per minute | 0 | 2-7, with `OnCircuitClosed` about every 2 minutes | a steady 10, never closes |
+| ledger-api p95 | 5 ms | 5 ms | 5 ms |
+| settlement and dead-letter queues | 0 | 0 | 0 |
+
+What this shows, against the design's expectations:
+- The circuit breaker opens within the first minute in both labs, so the provider call rate falls
+  well below the baseline instead of climbing to "up to 6 times the payment rate".
+- The defect shows as a sawtooth: the breaker stays open most of the time (fast 502s), but every
+  couple of minutes it closes, about 200 calls pile up for 10 s each, and they all time out.
+- p95 can't show "tens of seconds": the default histogram's top bucket is 10 s, so p95 reads
+  exactly 10 s once more than 5% of payments pass it.
+- The fix doesn't make payments succeed while the provider is down: it makes them fail fast
+  (p95 5 ms) with no slow tail and no pile-ups.
