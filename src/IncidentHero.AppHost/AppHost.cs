@@ -38,10 +38,14 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
 
 // Overrides the OTLP endpoint Aspire sets for each project (its own dashboard). The collector
 // listens for gRPC on 4317, so the protocol is set to match.
-void SendTelemetryToGrafana<T>(IResourceBuilder<T> service) where T : IResourceWithEnvironment
+// The service waits for Grafana: a service that starts exporting before the collector is up can
+// lose its logs for good, which is what happens when the otel-lgtm image still has to be pulled
+// (on a fresh CI runner, for one).
+void SendTelemetryToGrafana<T>(IResourceBuilder<T> service) where T : IResourceWithEnvironment, IResourceWithWaitSupport
 {
     service.WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", grafana.GetEndpoint("otlp"))
-        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc");
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+        .WaitFor(grafana);
 }
 
 // The resource names below become service.name in all telemetry. Recorded snapshots and lessons
