@@ -36,6 +36,27 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
     .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
     .WaitFor(rabbitMq);
 
+// A stand-in for a third-party payment provider: a WireMock.Net container that answers
+// POST /authorize with success. Scenario triggers change its delay and errors at runtime through
+// WireMock's admin API (/__admin), which is why the host port is fixed: the harness needs a known
+// address. Tests still get a random port, because the testing builder randomises them.
+// Like a real third party, it sends no telemetry; the lab only sees payments-api's side of the
+// calls. Pinned to a version so an image upgrade can't silently change the scenario.
+// The default stub has a low priority (WireMock tries lower numbers first), so a trigger's mapping
+// for the same path wins without replacing it.
+const int providerPort = 9091;
+const int defaultStubPriority = 100;
+var provider = builder.AddWireMock("payment-provider", providerPort)
+    .WithImageTag("2.36.0")
+    .WithApiMappingBuilder(async api =>
+    {
+        api.Given(mapping => mapping
+            .WithPriority(defaultStubPriority)
+            .WithRequest(request => request.UsingPost().WithPath("/authorize"))
+            .WithResponse(response => response.WithStatusCode(200).WithBodyAsJson(new { authorized = true })));
+        await api.BuildAndPostAsync();
+    });
+
 // Overrides the OTLP endpoint Aspire sets for each project (its own dashboard). The collector
 // listens for gRPC on 4317, so the protocol is set to match.
 // The service waits for Grafana: a service that starts exporting before the collector is up can

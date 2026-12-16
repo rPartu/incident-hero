@@ -2,8 +2,8 @@
 
 ## 1. Stubbed payment provider
 
-- [ ] 1.1 Add `WireMock.Net.Aspire` to `Directory.Packages.props` and the AppHost, and add the `payment-provider` resource: host port 9091, image tag `2.36.0`, and a C# mapping answering `POST /authorize` with 200. Verify the lab starts, `POST http://localhost:9091/authorize` returns 200 straight away, and Loki returns no lines for `{service_name="payment-provider"}`
-- [ ] 1.2 Add a test class with its own `AppHostFixture` that posts mappings to the provider's admin API: a 10 s delay makes the next `/authorize` take at least 10 s, an error mapping makes it return a 5xx, and a fresh fixture answers 200 with no delay. Verify the tests pass and the rest of the suite stays green
+- [x] 1.1 Add `WireMock.Net.Aspire` to `Directory.Packages.props` and the AppHost, and add the `payment-provider` resource: host port 9091, image tag `2.36.0`, and a C# mapping answering `POST /authorize` with 200. Verify the lab starts, `POST http://localhost:9091/authorize` returns 200 straight away, and Loki returns no lines for `{service_name="payment-provider"}`
+- [x] 1.2 Add a test class with its own `AppHostFixture` that posts mappings to the provider's admin API: a 10 s delay makes the next `/authorize` take at least 10 s, an error mapping makes it return a 5xx, and a fresh fixture answers 200 with no delay. Verify the tests pass and the rest of the suite stays green
 
 ## 2. payments-api calls the provider
 
