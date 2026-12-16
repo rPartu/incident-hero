@@ -37,14 +37,13 @@ provider, which the lab does not have yet.
 ## Capabilities
 
 ### New Capabilities
-- `payment-provider`: the stubbed provider: what it answers, and how its delay and errors are
-  changed at runtime.
-- `fault-scenarios`: what a scenario package contains and how the harness applies a defect in a
-  worktree, fires a trigger and resets.
+- `scenario-harness`: what a scenario package contains, how the harness applies a defect in a
+  worktree, fires a trigger and resets, and the stubbed provider that scenarios act on.
 
 ### Modified Capabilities
-- `payments`: a payment is accepted only after the provider authorises it, and a slow or failing
-  provider gives a fast 5xx rather than a hung request.
+- `payments`: a payment is accepted only after the provider authorises it, a slow or failing
+  provider gives a fast 5xx rather than a hung request, and each provider call shows in
+  payments-api's own telemetry.
 
 ## Impact
 - New project: the harness command. The AppHost starts the provider with `AddWireMock` and gives

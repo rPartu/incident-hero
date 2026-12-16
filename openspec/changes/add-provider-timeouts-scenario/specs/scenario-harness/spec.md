@@ -4,6 +4,8 @@
 
 Plants a known fault in a throwaway copy of the lab and sets it off, so every diagnosis has a
 known root cause to be scored against. Also keeps each fault's fix and regression test with it.
+It also owns the stubbed payment provider that scenarios act on: a stand-in for a third party whose
+behaviour a trigger can change while the lab runs.
 
 ## ADDED Requirements
 
@@ -92,3 +94,33 @@ Grafana, the root cause and the fix.
 - **WHEN** an engineer follows the runbook while the provider-timeouts fault is active
 - **THEN** the symptoms it lists are visible in Grafana
 - **AND** the root cause and fix it names match the defect and reference fix
+
+### Requirement: The stubbed provider can be slowed or failed while the lab runs
+The stubbed payment provider's response delay SHALL be changeable, and it SHALL be switchable to
+answer with a server error, while the lab runs, without restarting the provider or any service.
+
+#### Scenario: Delay added
+- **WHEN** a trigger sets the provider's delay to 10 seconds
+- **THEN** each later authorisation response takes at least 10 seconds
+- **AND** no lab service restarts
+
+#### Scenario: Errors switched on
+- **WHEN** a trigger switches the provider's errors on
+- **THEN** each later authorisation request gets a 5xx response
+- **AND** no lab service restarts
+
+### Requirement: The stubbed provider starts healthy
+The stubbed provider SHALL start with no delay and no errors every time the lab starts, so a
+trigger from an earlier run never carries over.
+
+#### Scenario: Restart after a trigger
+- **WHEN** a trigger has slowed the provider and the lab is stopped and started again
+- **THEN** the provider answers authorisation requests with success and no added delay
+
+### Requirement: The stubbed provider sends no telemetry
+The stubbed provider SHALL export no logs, metrics or traces, like a real third party, so what the
+lab knows about it comes only from its callers.
+
+#### Scenario: Querying the provider's telemetry
+- **WHEN** payments have been authorised and Loki is queried for `{service_name="payment-provider"}`
+- **THEN** no log lines are returned

@@ -4,8 +4,8 @@
 payments-api calls ledger-api through a typed `HttpClient`. ServiceDefaults gives every client the
 standard resilience handler (`ConfigureHttpClientDefaults`), with its default settings: a 10 s
 timeout per attempt, a 30 s total, 3 retries and a circuit breaker. Nothing in the lab is a third
-party, and nothing can plant a fault. See proposal.md for why, and the three delta specs for the
-required behaviour.
+party, and nothing can plant a fault. See proposal.md for why, and the two delta specs (`scenario-harness`,
+`payments`) for the required behaviour.
 
 The scenario's value depends on one thing: **with the fault active, the telemetry must point at
 the cause.** An agent (or a person following the runbook) must be able to get from "payments are

@@ -26,6 +26,15 @@ the provider at most 3 times for one payment, so retries cannot pile up on a str
 - **AND** the provider received at most 3 authorisation requests for that payment
 - **AND** no ledger entry is created
 
+### Requirement: Provider calls are visible in payments-api's telemetry
+payments-api SHALL record each call attempt to the payment provider as a client span in the
+payment's trace, and SHALL log each retry and timeout of those calls.
+
+#### Scenario: Retried provider call
+- **WHEN** the provider times out and payments-api retries the call twice
+- **THEN** the payment's trace has 3 client spans to the provider
+- **AND** payments-api has logged the retries and timeouts
+
 ## MODIFIED Requirements
 
 ### Requirement: Invalid payments are rejected
