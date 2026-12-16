@@ -8,12 +8,10 @@ namespace IncidentHero.Tests;
 // Each test removes the mapping it adds, so the provider is back to its default for the next one.
 public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
 {
-    private static readonly TimeSpan ProviderStartTimeout = TimeSpan.FromMinutes(2);
-
     [Fact]
     public async Task Provider_authorises_straight_away_when_no_trigger_is_active()
     {
-        using var provider = await ProviderClient();
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
 
         var stopwatch = Stopwatch.StartNew();
         using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }));
@@ -25,8 +23,8 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
     [Fact]
     public async Task A_delay_mapping_slows_the_provider_without_a_restart()
     {
-        using var provider = await ProviderClient();
-        var mappingId = await AddAuthorizeMapping(provider, statusCode: 200, delayMilliseconds: 10_000);
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 200, delayMilliseconds: 10_000);
         try
         {
             var stopwatch = Stopwatch.StartNew();
@@ -37,15 +35,15 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
         }
         finally
         {
-            await provider.DeleteAsync($"/__admin/mappings/{mappingId}");
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
         }
     }
 
     [Fact]
     public async Task An_error_mapping_makes_the_provider_fail_without_a_restart()
     {
-        using var provider = await ProviderClient();
-        var mappingId = await AddAuthorizeMapping(provider, statusCode: 503, delayMilliseconds: 0);
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 503, delayMilliseconds: 0);
         try
         {
             using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }));
@@ -54,32 +52,7 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
         }
         finally
         {
-            await provider.DeleteAsync($"/__admin/mappings/{mappingId}");
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
         }
-    }
-
-    private async Task<HttpClient> ProviderClient()
-    {
-        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("payment-provider").WaitAsync(ProviderStartTimeout);
-        return fixture.App.CreateHttpClient("payment-provider");
-    }
-
-    // Adds a mapping for POST /authorize, the same way a scenario trigger does. Priority 1 beats the
-    // AppHost's default stub (WireMock tries lower numbers first). Returns the mapping's ID so the
-    // test can remove it.
-    private static async Task<Guid> AddAuthorizeMapping(HttpClient provider, int statusCode, int delayMilliseconds)
-    {
-        var mappingId = Guid.NewGuid();
-        var mapping = new
-        {
-            Guid = mappingId,
-            Priority = 1,
-            Request = new { Path = "/authorize", Methods = new[] { "POST" } },
-            Response = new { StatusCode = statusCode, Delay = delayMilliseconds },
-        };
-
-        using var response = await provider.PostAsJsonAsync("/__admin/mappings", mapping);
-        response.EnsureSuccessStatusCode();
-        return mappingId;
     }
 }
