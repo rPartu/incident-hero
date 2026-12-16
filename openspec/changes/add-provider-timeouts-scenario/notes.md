@@ -58,3 +58,21 @@ What this shows, against the design's expectations:
   exactly 10 s once more than 5% of payments pass it.
 - The fix doesn't make payments succeed while the provider is down: it makes them fail fast
   (p95 5 ms) with no slow tail and no pile-ups.
+
+## Following the runbook during a second trigger (task 4.4)
+
+The defect lab was restarted (which clears the trigger), given 3 minutes of baseline and triggered
+again. Every query in `runbook.md` was run as written, 6 minutes after the trigger:
+
+- Dashboard: payments-api p95 10 s, error rate 95%, request rate 19.8/s; ledger-api p95 5 ms;
+  both queues at 0.
+- Polly events in the last minute: `OnTimeout` and `OnRetry` 343, `OnCircuitOpened` 5,
+  `OnCircuitHalfOpened` 4.
+- Calls to the provider 6.6/s in the last minute (20/s at the baseline).
+- Logs: 5,507 "Payment provider could not authorise payment" lines in 5 minutes, all
+  `BrokenCircuitException`; 1,636 timed-out attempts, every one naming `'00:00:10'`.
+- Traces: 200 payments slower than 9 s in 10 minutes, the longest 20.3 s, each showing 10 s client
+  spans to port 9091 ending in `TaskCanceledException`.
+
+Before the trigger, the same queries showed only `PipelineExecuting`, 20 provider calls a second,
+and no "could not authorise" lines.

@@ -89,14 +89,28 @@ requires it to be at least twice the attempt timeout. Nothing else in the patch 
 code builds, all other tests pass, and with a healthy provider nothing changes. The bug only shows
 when the provider slows down. That is what makes it a realistic incident rather than a planted typo.
 
-Under the trigger (each provider call takes 10 s) at baseline load (20 payments/s):
-- Each payment now holds its request open for up to 60 s and makes up to 6 provider calls, each
-  timing out.
-- In-flight requests and provider calls pile up. Client calls to the provider run at up to 6 times
-  the payment rate.
-- The circuit breaker eventually opens and fails calls fast for a few seconds, then lets traffic
-  through again. That gives a sawtooth of slow failures and fast failures, which the runbook
-  explains so it isn't mistaken for the fix working.
+Under the trigger (each provider call takes 10 s) at baseline load (20 payments/s), measured in
+the lab (task 4.4, recorded in `notes.md`):
+- In the first minute, each payment holds its request open for 10 s or more and the calls time out:
+  over 700 Polly timeouts a minute.
+- The circuit breaker opens within that first minute. While it is open, payments fail in under
+  5 ms with a 502 and almost no calls reach the provider (about 0.05 a second, against 20 at the
+  baseline).
+- About every 2 minutes the breaker closes again. About 200 calls then pile up on the provider for
+  10 s each, all time out, and it opens again. That sawtooth is what tells the defect apart: with
+  the fix, the breaker also opens, but each probe fails after 1 s, so it never closes, calls never
+  pile up, and every payment fails fast.
+- Overall, about 96% of payments fail and about 5% take 10 s or more, so payments-api's p95 reads
+  10 s, against 21 ms at the baseline. With the fix it reads 5 ms.
+
+The provider call rate falls, rather than climbing to the "6 calls per payment" the retry count
+allows, because the breaker cuts the calls off. That was an expectation of an earlier version of
+this design, which the lab disproved. The defect was kept as one changed setting group, rather
+than also loosening the breaker to make a retry storm show: a breaker that hides the problem is
+realistic, and seeing through it is worth the agent learning.
+
+The fix doesn't make payments succeed while the provider is slow: nothing on the payments side
+can. It bounds the damage: payments fail within 3 s, and calls never pile up on the provider.
 
 The reference fix restores the 1 s / 3 s / 2-retry block and removes the comment. Alternatives:
 - **Deleting the settings block, so the defaults apply (10 s / 30 s / 3 retries).** Rejected.
@@ -109,13 +123,17 @@ The reference fix restores the 1 s / 3 s / 2-retry block and removes the comment
 This is what the agent and the runbook have to work from. It is listed here so the
 implementation is checked against it:
 - **Metrics:**
-  - payments-api's `http.server.request.duration` p95 jumps from under 500 ms to tens of seconds.
-  - Client-side `http.client.request.duration` to `payment-provider` shows long, timing-out
-    attempts.
-  - `http.client.active_requests` climbs.
+  - payments-api's `http.server.request.duration` p95 jumps from about 20 ms to 10 s. The default
+    histogram's top bucket is 10 s, so p95 can't read higher, whatever the real wait.
+  - payments-api's 5xx rate climbs to about 96% over 5 minutes.
+  - Client-side `http.client.request.duration` to the provider (`server_port="9091"`) shows the
+    call rate falling well below the baseline, in bursts.
+  - `http.client.active_requests` to the provider spikes to about 200 each time the breaker
+    closes.
 - **Polly metrics:** `resilience.polly.strategy.events`, with the event names (`OnRetry`,
   `OnTimeout`, `OnCircuitOpened`) as tags. This needs `AddMeter("Polly")` in ServiceDefaults. It's
-  one line, and it's the clearest single signal that retries are piling up. Task 2.1 confirmed the
+  one line, and it's the clearest single signal: bursts of `OnTimeout` and `OnRetry`, with
+  `OnCircuitOpened` and `OnCircuitClosed` alternating. Task 2.1 confirmed the
   meter (`Polly`) and its instruments (`resilience.polly.strategy.events`,
   `resilience.polly.strategy.attempt.duration`, `resilience.polly.pipeline.duration`). Prometheus
   adds `_total` to the counter.
@@ -224,9 +242,11 @@ the lab inside a test. That is done by hand in the verification task, not in CI.
   before WireMock.Net catches up] → it was checked with Aspire 17. Dependabot's build would show a
   break, and the fallback is `AddContainer` with the same image and admin API, with no other
   design change.
-- [The circuit breaker masks the slowness in bursts, so the symptoms are less clear-cut] → that's
-  real behaviour, and worth the agent learning. The runbook describes the sawtooth, and the
-  regression test stays below the breaker's minimum throughput.
+- [The circuit breaker masks the slowness most of the time, so under load the fault looks like
+  a provider outage with fast failures, and the fix looks much the same at a glance] → that's
+  real behaviour, and worth the agent learning. The runbook tells the two apart by the 10 s p95,
+  the pile-ups and the breaker closing, and the regression test stays below the breaker's minimum
+  throughput, so it sees the timing directly.
 - [Port 9091 may already be in use on the desktop] → it's one constant in the AppHost and the
   harness. Change both if needed.
 - [The main lab and the scenario lab can't run at the same time, because the fixed ports (3000,

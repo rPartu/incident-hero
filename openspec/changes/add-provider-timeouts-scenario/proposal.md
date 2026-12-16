@@ -3,7 +3,7 @@
 ## Why
 The agent can only be scored on faults with a known root cause, and so far the lab has none. This
 change adds the harness that plants a fault and the first scenario to run through it. The
-scenario is provider timeouts: a third-party payment provider slows down and retries pile up. It
+scenario is provider timeouts: a third-party payment provider slows down and the payment service waits on it. It
 comes first because it is the most common on-call incident of the five, and because it needs a
 provider, which the lab does not have yet.
 
@@ -61,8 +61,9 @@ provider, which the lab does not have yet.
 ## Check
 1. Run `apply provider-timeouts`, start the lab from the worktree, and run
    `trigger provider-timeouts`.
-2. On the Grafana dashboard, payments-api p95 latency and payments-api's outgoing request rate to
-   the provider climb well above the baseline, and the errors match the runbook's symptoms.
+2. On the Grafana dashboard, payments-api p95 latency climbs from tens of milliseconds to 10 s and
+   most payments fail, and the errors and the circuit breaker's sawtooth match the runbook's
+   symptoms.
 3. Apply the reference fix in the same worktree and trigger again: payments fail fast with a 5xx,
    and provider calls per payment stay bounded.
 
