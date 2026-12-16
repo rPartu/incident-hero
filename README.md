@@ -161,6 +161,48 @@ To check the achieved rate, count the generator's HTTP client calls to payments-
 sum(rate(http_client_request_duration_seconds_count{service_name="load-generator",url_scheme="https"}[2m]))
 ```
 
+## Running a scenario
+
+Each fault scenario lives in [`scenarios/<name>/`](scenarios): the defect as a patch
+(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), the trigger
+(`trigger.json`) and a runbook (`runbook.md`). The scenario harness plants the defect in a
+throwaway git worktree beside this repo, `../incident-hero-scenario`, so this checkout never
+changes.
+
+| Scenario | Trigger |
+| --- | --- |
+| `provider-timeouts` | The payment provider takes 10 s per authorisation |
+
+Run the lab from one place at a time: the main lab and the scenario lab both use ports 3000
+(Grafana) and 9091 (the payment provider). So stop the main lab first, then from this repo:
+
+```bash
+dotnet run --project src/ScenarioHarness -- apply provider-timeouts
+```
+
+Start the lab from the worktree:
+
+```bash
+dotnet run --project ../incident-hero-scenario/src/IncidentHero.AppHost
+```
+
+Once it's up, set the fault off from this repo, in another terminal:
+
+```bash
+dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
+```
+
+Then watch it in Grafana, and follow the scenario's runbook. The trigger lasts until the lab
+restarts. When you're done, stop the lab and remove the worktree, which discards anything changed
+in it:
+
+```bash
+dotnet run --project src/ScenarioHarness -- reset
+```
+
+Both labs share the ledger's Postgres volume, so payments made during a scenario stay in the
+ledger afterwards.
+
 ## Quality gates
 
 Every change must pass three checks, locally and in CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on every pull request:
