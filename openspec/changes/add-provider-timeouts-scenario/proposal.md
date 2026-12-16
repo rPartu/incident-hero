@@ -8,10 +8,13 @@ comes first because it is the most common on-call incident of the five, and beca
 provider, which the lab does not have yet.
 
 ## What Changes
-- **A fake payment provider.** A new `payment-provider` service in the AppHost. payments-api asks
-  it to authorise each payment before recording it in the ledger. Its latency and error rate are
-  set at runtime, so a trigger can slow it down without a restart. It is the lab's stand-in for a
-  third party, not something under test.
+- **A stubbed payment provider.** A `payment-provider` resource in the AppHost, run as a
+  WireMock.Net container through the `WireMock.Net.Aspire` integration, with the image pinned to
+  a version. Its stubs are written in C# in the AppHost. payments-api asks it to authorise each
+  payment before recording it in the ledger. A trigger changes its delay and errors at runtime
+  through WireMock's admin API, with no restart. Like a real third party it sends no telemetry of
+  its own, so the only evidence is payments-api's side of the calls. It is the lab's stand-in for
+  a third party, not something under test.
 - **payments-api calls the provider.** A payment is recorded only after the provider authorises
   it. A provider that is slow or down fails the payment quickly with a 5xx, within a fixed time
   budget, instead of holding the request open.
@@ -23,8 +26,8 @@ provider, which the lab does not have yet.
 - **The provider-timeouts scenario**, in `scenarios/provider-timeouts/`:
   - **Defect patch:** a real bug in payments-api's provider client resilience settings, so that a
     slow provider causes long waits and multiplied retries instead of a quick failure.
-  - **Trigger:** sets the fake provider's latency above the client's intended budget, under
-    baseline load.
+  - **Trigger:** adds a delay to the provider stub through WireMock's admin API, above the
+    client's intended time budget, under baseline load.
   - **Reference fix:** the minimal correct fix, as a patch that applies on top of the defect.
   - **Regression test:** fails with the defect and passes with the fix. It lives with the other
     tests, so `main` stays green.
@@ -34,7 +37,8 @@ provider, which the lab does not have yet.
 ## Capabilities
 
 ### New Capabilities
-- `payment-provider`: the fake provider and its runtime-controllable behaviour (latency, errors).
+- `payment-provider`: the stubbed provider: what it answers, and how its delay and errors are
+  changed at runtime.
 - `fault-scenarios`: what a scenario package contains and how the harness applies a defect in a
   worktree, fires a trigger and resets.
 
@@ -43,21 +47,23 @@ provider, which the lab does not have yet.
   provider gives a fast 5xx rather than a hung request.
 
 ## Impact
-- New projects: the fake provider service and the harness command. The AppHost starts the
-  provider and gives payments-api a reference to it.
+- New project: the harness command. The AppHost starts the provider with `AddWireMock` and gives
+  payments-api a reference to it.
 - payments-api: a new HTTP client for the provider, using the same standard resilience handler as
   the ledger client.
 - New `scenarios/` folder holding the scenario's patches, trigger definition and runbook.
 - Tests: the provider-timeouts regression test, plus checks that the defect and reference-fix
   patches still apply cleanly to the current code, so a later change can't break the scenario
   without CI noticing.
-- No new NuGet packages expected. The harness shells out to `git` for worktrees and patches.
+- One new NuGet package in the AppHost: `WireMock.Net.Aspire`. It is built against Aspire 13.6,
+  and was checked to build and run with Aspire 17. The harness shells out to `git` for worktrees
+  and patches.
 
 ## Check
 1. Run `apply provider-timeouts`, start the lab from the worktree, and run
    `trigger provider-timeouts`.
-2. On the Grafana dashboard, payments-api p95 latency and the provider's request rate climb well
-   above the baseline, and the errors match the runbook's symptoms.
+2. On the Grafana dashboard, payments-api p95 latency and payments-api's outgoing request rate to
+   the provider climb well above the baseline, and the errors match the runbook's symptoms.
 3. Apply the reference fix in the same worktree and trigger again: payments fail fast with a 5xx,
    and provider calls per payment stay bounded.
 
