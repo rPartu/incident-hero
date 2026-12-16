@@ -5,6 +5,7 @@
     <Project Path="src/LedgerApi/LedgerApi.csproj" />
     <Project Path="src/LoadGenerator/LoadGenerator.csproj" />
     <Project Path="src/PaymentsApi/PaymentsApi.csproj" />
+    <Project Path="src/ScenarioHarness/ScenarioHarness.csproj" />
     <Project Path="src/SettlementWorker/SettlementWorker.csproj" />
   </Folder>
   <Folder Name="/tests/">
