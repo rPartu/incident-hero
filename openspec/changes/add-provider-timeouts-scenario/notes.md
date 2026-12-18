@@ -76,3 +76,35 @@ again. Every query in `runbook.md` was run as written, 6 minutes after the trigg
 
 Before the trigger, the same queries showed only `PipelineExecuting`, 20 provider calls a second,
 and no "could not authorise" lines.
+
+## End-to-end check (task 5.1)
+
+The proposal's check, run in one pass on the committed code.
+
+1. `apply provider-timeouts`, start the lab from the worktree, 3 minutes of baseline,
+   `trigger provider-timeouts`, then 6 minutes:
+
+   | Signal | Baseline | Defect, triggered |
+   | --- | --- | --- |
+   | payments-api p95 | 22 ms | 10 s |
+   | payments-api error rate | 0 | 95.5% |
+   | ledger-api p95 | 5 ms | 5 ms |
+   | Queues | 0 | 0 |
+   | Polly per minute | `PipelineExecuting` only | `OnTimeout`/`OnRetry` 289, `OnCircuitOpened` 8, `OnCircuitClosed` 1 |
+   | Slowest payment trace | | 30.5 s, built from 10 s client spans to the provider |
+
+   Every runbook query showed what the runbook says. WireMock's request log: 6,091 payments reached
+   the provider, 5,463 with 1 call, 571 with 2, 56 with 3 and 1 with 4.
+
+2. Stopped the lab, applied `fix.patch` in the worktree (the command in the runbook), started the
+   lab again, 3 minutes of baseline, triggered, then 6 minutes:
+   - payments-api p95 5 ms, error rate 100%, ledger and queues unchanged.
+   - Polly: a steady 10 `OnTimeout`, `OnCircuitOpened` and `OnCircuitHalfOpened` a minute, and no
+     `OnCircuitClosed`: the breaker stays open.
+   - 5 payments sent by hand: all 502, each in about 6 ms.
+   - WireMock's request log: 3,804 payments reached the provider, 3,766 with 1 call, 22 with 2 and
+     16 with 3. None made more than 3.
+
+3. `reset` removed the worktree.
+
+Both labs had 20 payments a second from the load generator.

@@ -34,7 +34,7 @@
 
 ## 5. End-to-end check
 
-- [ ] 5.1 Run the proposal's check:
+- [x] 5.1 Run the proposal's check:
   1. Run `apply provider-timeouts`, start the lab from the worktree and run `trigger provider-timeouts`. Confirm payments-api p95 climbs to 10 s, most payments fail, and the errors and the circuit-breaker sawtooth match the runbook.
   2. Apply the reference fix, restart the lab and trigger again. Confirm payments fail fast with a 5xx, and provider calls per payment stay at 3 or fewer.
   3. Run `reset`.
