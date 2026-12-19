@@ -184,25 +184,40 @@ create the patches by committing the bug, then the fix, in a scratch worktree, a
 `git diff`.
 
 ### Tests
-Two new test classes, each with its own `AppHostFixture`. Each class gets its own AppHost and its
-own provider, so one test's trigger can't slow another's payments.
-- **`ProviderTimeoutsRegressionTest`**:
-  1. Posts the 10 s delay mapping to its own provider's admin endpoint.
-  2. Posts one payment with a 10 s client timeout.
-  3. Asserts a 5xx within 3 s (plus a small margin for the test runner).
-  4. Asserts at most 3 requests for that payment in WireMock's request log
+The test classes that start the lab each get their own `AppHostFixture`, so each has its own
+AppHost and its own provider, and one test's slow or failing provider can't reach another class's
+payments.
+- **`ProviderTimeoutsTests`**, the regression test
+  (`Slow_provider_fails_the_payment_within_3_seconds_with_at_most_3_calls`):
+  1. Posts one healthy payment first, so the timing measures the provider budget rather than
+     payments-api's first request.
+  2. Posts the 10 s delay mapping to its own provider's admin endpoint.
+  3. Posts one payment with a 10 s client timeout.
+  4. Asserts a 5xx within 3 s (plus a small margin for the test runner).
+  5. Asserts at most 3 requests for that payment in WireMock's request log
      (`/__admin/requests`), matched by the Idempotency-Key header that payments-api forwards.
+  6. Asserts the payment's account has no ledger entry.
 
   With the defect, the payment takes up to 60 s, so the client gives up at 10 s and the test
   fails. With the fix, it passes. One payment is far below the breaker's minimum throughput (100),
   so the breaker can't hide the timing.
-- **`ScenarioPatchTests`**, for each scenario folder:
+
+  The same class holds the telemetry test
+  (`Slow_provider_calls_show_in_the_payments_trace_and_logs`): 3 client spans to the provider in
+  the payment's trace, and the retries and timeouts in payments-api's logs.
+- **`PaymentAuthorisationTests`**: the provider authorises before the ledger records; a failing
+  provider gives a 5xx with nothing recorded and no PaymentAccepted event published; invalid
+  payments never reach the provider. The published-event check reads the `settlement` queue's
+  publish count from RabbitMQ's management API (`SettlementQueueStats`), because
+  settlement-worker consumes the events themselves.
+- **`PaymentProviderTests`**: the stub answers straight away by default, and a mapping slows it
+  down or makes it fail without a restart.
+- **`ScenarioPatchTests`**, for each scenario folder, with no AppHost (it needs only `git`, which
+  CI has):
   1. Creates a temporary worktree.
   2. Checks the defect patch with `git apply --check`, applies it, then checks the fix the same
      way.
   3. Removes the worktree.
-
-  It needs only `git`, which CI has.
 
 A test for the full "defect fails, fix passes" pair would have to build and run a second copy of
 the lab inside a test. That is done by hand in the verification task, not in CI.

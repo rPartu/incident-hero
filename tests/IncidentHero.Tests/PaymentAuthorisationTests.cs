@@ -1,7 +1,7 @@
 namespace IncidentHero.Tests;
 
-// Checks payments-api asks the payment provider before recording a payment, and records nothing
-// when the provider fails. This class gets its own AppHost, because one test makes the provider fail
+// Checks payments-api asks the payment provider before recording a payment, and records and
+// publishes nothing when the provider fails. This class gets its own AppHost, because one test makes the provider fail
 // and that must not reach the payments other test classes post.
 public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
 {
@@ -20,12 +20,14 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
     }
 
     [Fact]
-    public async Task Failing_provider_gives_a_server_error_and_records_nothing()
+    public async Task Failing_provider_gives_a_server_error_and_records_and_publishes_nothing()
     {
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var payments = fixture.App.CreateHttpClient("payments-api");
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var settlementQueue = await SettlementQueueStats.CreateClientAsync(fixture);
         var accountId = $"acc-{Guid.NewGuid()}";
+        var publishedBefore = await SettlementQueueStats.GetSteadyPublishedCountAsync(settlementQueue);
 
         var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 503, delayMilliseconds: 0);
         try
@@ -43,6 +45,16 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
 
         var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
         Assert.False(balance!.Balances.ContainsKey("GBP"), "The failed payment reached the ledger.");
+
+        // Then one payment with the provider healthy again, so the count below must move by exactly
+        // 1: that shows the count is being read, and that the failed payment published nothing.
+        using (var healthy = await payments.SendAsync(PaymentRequest($"acc-{Guid.NewGuid()}", amountMinor: 100, Guid.NewGuid().ToString())))
+        {
+            Assert.Equal(HttpStatusCode.Created, healthy.StatusCode);
+        }
+
+        var published = await SettlementQueueStats.GetSteadyPublishedCountAsync(settlementQueue) - publishedBefore;
+        Assert.True(published == 1, $"Expected only the healthy payment's PaymentAccepted event, but {published} were published.");
     }
 
     [Fact]

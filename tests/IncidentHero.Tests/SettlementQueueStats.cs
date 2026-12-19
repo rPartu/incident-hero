@@ -1,0 +1,65 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace IncidentHero.Tests;
+
+// Reads how many messages have been published to the settlement queue, from RabbitMQ's management
+// API. A test can't read PaymentAccepted events off the queue itself, because settlement-worker
+// consumes them, but the management API counts every publish.
+// RabbitMQ refreshes these counts about every 5 s, and lists a new queue only after its first
+// refresh, so callers read a steady count: two readings taken longer than that apart that agree.
+public static class SettlementQueueStats
+{
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(6);
+    private static readonly TimeSpan SteadyTimeout = TimeSpan.FromSeconds(60);
+
+    public static async Task<HttpClient> CreateClientAsync(AppHostFixture fixture)
+    {
+        // The AMQP connection string carries the generated credentials, which the management API
+        // accepts too.
+        var connectionString = await fixture.App.GetConnectionStringAsync("rabbitmq");
+        var credentials = Uri.UnescapeDataString(new Uri(connectionString!).UserInfo);
+
+        var client = new HttpClient { BaseAddress = fixture.App.GetEndpoint("rabbitmq", "management") };
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(credentials)));
+        return client;
+    }
+
+    public static async Task<long> GetSteadyPublishedCountAsync(HttpClient management)
+    {
+        var deadline = DateTime.UtcNow + SteadyTimeout;
+        var previous = await GetPublishedCountAsync(management);
+        while (DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(RefreshInterval);
+            var current = await GetPublishedCountAsync(management);
+            if (current is not null && current == previous)
+            {
+                return current.Value;
+            }
+
+            previous = current;
+        }
+
+        throw new TimeoutException($"The settlement queue's publish count didn't settle within {SteadyTimeout.TotalSeconds} s.");
+    }
+
+    // Null while the management API doesn't list the queue yet.
+    private static async Task<long?> GetPublishedCountAsync(HttpClient management)
+    {
+        // %2F is the default virtual host, "/".
+        using var response = await management.GetAsync("/api/queues/%2F/settlement");
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        using var queue = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return queue.RootElement.TryGetProperty("message_stats", out var stats) && stats.TryGetProperty("publish", out var publish)
+            ? publish.GetInt64()
+            : 0;
+    }
+}

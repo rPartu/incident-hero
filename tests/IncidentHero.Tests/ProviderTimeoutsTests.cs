@@ -21,8 +21,10 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
     {
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var payments = fixture.App.CreateHttpClient("payments-api");
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
         payments.Timeout = TimeSpan.FromSeconds(10);
         var idempotencyKey = Guid.NewGuid().ToString();
+        var accountId = $"acc-{Guid.NewGuid()}";
 
         // One normal payment first, so the timing below measures the provider budget, not
         // payments-api's first request (cold code paths, new connections, service discovery).
@@ -34,7 +36,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 200, ProviderDelayMilliseconds);
         try
         {
-            using var request = PaymentRequest(idempotencyKey);
+            using var request = PaymentRequest(idempotencyKey, accountId);
             var stopwatch = Stopwatch.StartNew();
             HttpResponseMessage response;
             try
@@ -57,6 +59,9 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
             await Task.Delay(TimeSpan.FromMilliseconds(ProviderDelayMilliseconds) + TimingMargin);
             var calls = await ProviderAdmin.CountAuthorizeRequestsAsync(provider, idempotencyKey);
             Assert.InRange(calls, 1, 3);
+
+            var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
+            Assert.False(balance!.Balances.ContainsKey("GBP"), "The failed payment reached the ledger.");
         }
         finally
         {
@@ -100,12 +105,14 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         }
     }
 
-    private static HttpRequestMessage PaymentRequest(string idempotencyKey) =>
+    private static HttpRequestMessage PaymentRequest(string idempotencyKey, string? accountId = null) =>
         new(HttpMethod.Post, "/payments")
         {
             Headers = { { "Idempotency-Key", idempotencyKey } },
-            Content = JsonContent.Create(new { accountId = $"acc-{Guid.NewGuid()}", amountMinor = 500, currency = "GBP" }),
+            Content = JsonContent.Create(new { accountId = accountId ?? $"acc-{Guid.NewGuid()}", amountMinor = 500, currency = "GBP" }),
         };
+
+    private sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
 
     // Telemetry is exported in batches, so poll until it lands.
     private static async Task WaitFor(string what, Func<Task<bool>> check)

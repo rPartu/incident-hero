@@ -108,3 +108,37 @@ The proposal's check, run in one pass on the committed code.
 3. `reset` removed the worktree.
 
 Both labs had 20 payments a second from the load generator.
+
+## The harness's own scenarios, checked by hand (tasks 3.1-3.3)
+
+The harness commands are checked by running them, not by tests in CI: a test would need a second
+git repository and a running lab.
+
+| Spec scenario | How it was checked | Result |
+| --- | --- | --- |
+| Apply provider-timeouts | `apply` with a throwaway one-line patch, then with the real `defect.patch` (tasks 3.3, 4.3, 5.1) | exit 0; the worktree had the patch, the main checkout had no changes |
+| A worktree already exists | a second `apply` | refused with "Run reset first.", exit 1; the worktree was unchanged |
+| Defect patch does not apply | `apply` with a deliberately broken patch | error naming the scenario, exit 1; no worktree left |
+| Unknown scenario or command | `apply` of a missing scenario, and an unknown command | a clear error naming it, and the usage |
+| Trigger provider-timeouts | `trigger` with the lab running | the provider went from about 10 ms to 10.0 s per authorisation; a second trigger kept one copy of the mapping |
+| Lab not running | `trigger` with the lab stopped | "The lab isn't running...", exit 1 |
+| Reset after a scenario | `reset` after applying, and after applying the fix in the worktree | the worktree was gone; the main checkout was unchanged |
+
+## The main code has no planted defects
+
+- The full test suite passes on the main code, including the provider-timeouts regression test
+  and `ScenarioPatchTests` (19 tests after verification).
+- Every lab run above started with a healthy baseline before the trigger: payments-api p95 of
+  21-22 ms, no errors, 20 provider calls a second, only `PipelineExecuting` in Polly's events, and
+  no "could not authorise" log lines.
+- `defect.patch` followed by `fix.patch` leaves no difference from the main code.
+
+## Tests added after verification
+
+Verification found two spec conditions with no assertion. Both are now tested, and both checks
+were shown to fail against a deliberately broken payments-api that recorded and published a
+payment the provider had refused:
+- `ProviderTimeoutsTests` asserts the slow-provider payment leaves no ledger entry ("The failed
+  payment reached the ledger.").
+- `PaymentAuthorisationTests` asserts a payment the provider refused publishes no PaymentAccepted
+  event ("Expected only the healthy payment's PaymentAccepted event, but 2 were published.").
