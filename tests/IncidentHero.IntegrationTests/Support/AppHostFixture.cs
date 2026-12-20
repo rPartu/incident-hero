@@ -7,7 +7,11 @@ namespace IncidentHero.IntegrationTests.Support;
 // from the lab share one through SharedLab; a class that changes the stubbed provider gets its own.
 public sealed class AppHostFixture : IAsyncLifetime
 {
-    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(2);
+    // Long enough for a first run on a machine with no images cached, such as a CI runner: starting
+    // the lab then includes pulling its container images (several GB, most of it Grafana's), while
+    // the other test classes' labs start at the same time. It is only there so a broken lab fails
+    // the tests rather than hanging them.
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
 
     public DistributedApplication App { get; private set; } = null!;
 
