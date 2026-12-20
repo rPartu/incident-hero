@@ -164,3 +164,12 @@ became `wiremock.json`. Checked against the built harness:
 The single test project became two: `tests/IncidentHero.IntegrationTests` (the AppHost test
 classes, with their helpers in `Support/`) and `tests/ScenarioHarness.Tests` (`TriggerCommandTests`
 and `ScenarioPatchTests`, which need git but not Docker).
+
+## Integration test helpers shared during code review
+
+The integration tests' repeated code moved to `Support/`: one polling helper (`Eventually`), the
+Loki and Tempo queries (`Telemetry`), and the payments request builder and response records
+(`Payments`, which also replaces `!` with `Assert.NotNull`). `SettlementDeadLetterTests` now uses the
+services' own queues, waiting for them to be declared instead of declaring its own copy. The full
+suite passed twice in a row, and the publish-count assertion still failed ("but 2 were
+published") against a payments-api changed to publish on a provider failure.

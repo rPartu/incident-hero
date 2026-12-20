@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 
 namespace IncidentHero.IntegrationTests;
 
@@ -12,7 +11,6 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
     private const int ProviderDelayMilliseconds = 10_000;
     private static readonly TimeSpan PaymentBudget = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan TimingMargin = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan TelemetryTimeout = TimeSpan.FromSeconds(60);
 
     // The regression test. With the scenario's defect (long timeouts, more retries) payments-api holds
     // the request open for up to a minute and calls the provider up to 6 times, so this fails.
@@ -24,11 +22,11 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
         payments.Timeout = TimeSpan.FromSeconds(10);
         var idempotencyKey = Guid.NewGuid().ToString();
-        var accountId = $"acc-{Guid.NewGuid()}";
+        var accountId = Payments.NewAccountId();
 
         // One normal payment first, so the timing below measures the provider budget, not
         // payments-api's first request (cold code paths, new connections, service discovery).
-        using (var warmUp = await payments.SendAsync(PaymentRequest(Guid.NewGuid().ToString())))
+        using (var warmUp = await payments.SendAsync(Payments.Request()))
         {
             Assert.Equal(HttpStatusCode.Created, warmUp.StatusCode);
         }
@@ -36,7 +34,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 200, ProviderDelayMilliseconds);
         try
         {
-            using var request = PaymentRequest(idempotencyKey, accountId);
+            using var request = Payments.Request(accountId, idempotencyKey: idempotencyKey);
             var stopwatch = Stopwatch.StartNew();
             HttpResponseMessage response;
             try
@@ -60,8 +58,8 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
             var calls = await ProviderAdmin.CountAuthorizeRequestsAsync(provider, idempotencyKey);
             Assert.InRange(calls, 1, 3);
 
-            var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
-            Assert.False(balance!.Balances.ContainsKey("GBP"), "The failed payment reached the ledger.");
+            var balance = await ledger.GetBalanceAsync(accountId);
+            Assert.False(balance.Balances.ContainsKey("GBP"), "The failed payment reached the ledger.");
         }
         finally
         {
@@ -81,7 +79,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 200, ProviderDelayMilliseconds);
         try
         {
-            using var request = PaymentRequest(Guid.NewGuid().ToString());
+            using var request = Payments.Request();
             request.Headers.Add("traceparent", $"00-{traceId}-0123456789abcdef-01");
             using var response = await payments.SendAsync(request);
             Assert.True((int)response.StatusCode >= 500, $"Got {response.StatusCode}.");
@@ -91,103 +89,11 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
             await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
         }
 
-        using var grafana = fixture.App.CreateHttpClient("grafana", "grafana");
-        await WaitFor(
-            "3 client spans to the provider in the payment's trace",
-            async () => CountProviderClientSpans(await GetOrEmpty(grafana, $"/api/datasources/proxy/uid/tempo/api/traces/{traceId}")) == 3);
-
+        using var telemetry = Telemetry.Create(fixture);
+        await telemetry.WaitForClientSpansAsync(traceId, "/authorize", count: 3);
         foreach (var eventName in new[] { "OnRetry", "OnTimeout" })
         {
-            var logQl = $$"""{service_name="payments-api"} | trace_id="{{traceId}}" |= "{{eventName}}" """;
-            await WaitFor(
-                $"a payments-api log line with {eventName}",
-                async () => HasLokiLines(await GetOrEmpty(grafana, $"/api/datasources/proxy/uid/loki/loki/api/v1/query_range?query={Uri.EscapeDataString(logQl)}&since=15m")));
+            await telemetry.WaitForLogLineAsync($$"""{service_name="payments-api"} | trace_id="{{traceId}}" |= "{{eventName}}" """);
         }
-    }
-
-    private static HttpRequestMessage PaymentRequest(string idempotencyKey, string? accountId = null) =>
-        new(HttpMethod.Post, "/payments")
-        {
-            Headers = { { "Idempotency-Key", idempotencyKey } },
-            Content = JsonContent.Create(new { accountId = accountId ?? $"acc-{Guid.NewGuid()}", amountMinor = 500, currency = "GBP" }),
-        };
-
-    private sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
-
-    // Telemetry is exported in batches, so poll until it lands.
-    private static async Task WaitFor(string what, Func<Task<bool>> check)
-    {
-        var deadline = DateTime.UtcNow + TelemetryTimeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await check())
-            {
-                return;
-            }
-
-            await Task.Delay(TimeSpan.FromSeconds(2));
-        }
-
-        Assert.Fail($"No {what} within {TelemetryTimeout.TotalSeconds} s.");
-    }
-
-    // Grafana can still be starting, and Tempo answers 404 until the trace arrives.
-    private static async Task<string> GetOrEmpty(HttpClient grafana, string url)
-    {
-        try
-        {
-            using var response = await grafana.GetAsync(url);
-            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : "{}";
-        }
-        catch (HttpRequestException)
-        {
-            return "{}";
-        }
-    }
-
-    // Counts client spans whose attributes mention /authorize, wherever they sit in Tempo's response.
-    private static int CountProviderClientSpans(string tempoTrace)
-    {
-        using var json = JsonDocument.Parse(tempoTrace);
-        return Spans(json.RootElement).Count(span =>
-            span.TryGetProperty("kind", out var kind) && kind.GetString() == "SPAN_KIND_CLIENT"
-            && span.TryGetProperty("attributes", out var attributes)
-            && attributes.GetRawText().Contains("/authorize", StringComparison.Ordinal));
-    }
-
-    private static IEnumerable<JsonElement> Spans(JsonElement element)
-    {
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            if (element.TryGetProperty("spanId", out _))
-            {
-                yield return element;
-            }
-
-            foreach (var property in element.EnumerateObject())
-            {
-                foreach (var span in Spans(property.Value))
-                {
-                    yield return span;
-                }
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray())
-            {
-                foreach (var span in Spans(item))
-                {
-                    yield return span;
-                }
-            }
-        }
-    }
-
-    private static bool HasLokiLines(string lokiResponse)
-    {
-        using var json = JsonDocument.Parse(lokiResponse);
-        return json.RootElement.TryGetProperty("data", out var data)
-            && data.GetProperty("result").GetArrayLength() > 0;
     }
 }

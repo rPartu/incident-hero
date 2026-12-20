@@ -52,4 +52,12 @@ public static class ProviderAdmin
                 && headers.TryGetProperty("Idempotency-Key", out var values)
                 && values.EnumerateArray().Any(value => value.GetString() == idempotencyKey));
     }
+
+    // Every POST /authorize request in the provider's request log, whatever its key.
+    public static async Task<int> CountAllAuthorizeRequestsAsync(HttpClient provider)
+    {
+        using var log = JsonDocument.Parse(await provider.GetStringAsync("/__admin/requests"));
+        return log.RootElement.EnumerateArray()
+            .Count(entry => entry.GetProperty("Request").GetProperty("Path").GetString() == "/authorize");
+    }
 }

@@ -7,20 +7,16 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     [Fact]
     public async Task Payment_is_added_to_the_account_balance()
     {
-        // A fresh account per run, so the balance holds only this test's payment.
-        var accountId = $"acc-{Guid.NewGuid()}";
+        var accountId = Payments.NewAccountId();
         using var payments = fixture.App.CreateHttpClient("payments-api");
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        using var request = PaymentRequest(accountId, amountMinor: 1250);
+        using var request = Payments.Request(accountId, amountMinor: 1250);
         using var response = await payments.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var payment = await response.Content.ReadFromJsonAsync<PaymentResponse>();
-        Assert.NotEqual(Guid.Empty, payment!.PaymentId);
-
-        var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
-        Assert.Equal(1250, balance!.Balances["GBP"]);
+        Assert.NotEqual(Guid.Empty, (await response.ReadPaymentAsync()).PaymentId);
+        Assert.Equal(1250, (await ledger.GetBalanceAsync(accountId)).Balances["GBP"]);
     }
 
     [Fact]
@@ -28,7 +24,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     {
         using var payments = fixture.App.CreateHttpClient("payments-api");
 
-        using var request = PaymentRequest("acc-1", amountMinor: 0);
+        using var request = Payments.Request(amountMinor: 0);
         using var response = await payments.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -37,40 +33,38 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     [Fact]
     public async Task Repeated_payment_with_the_same_idempotency_key_counts_once_in_the_balance()
     {
-        var accountId = $"acc-{Guid.NewGuid()}";
+        var accountId = Payments.NewAccountId();
         var idempotencyKey = Guid.NewGuid().ToString();
         using var payments = fixture.App.CreateHttpClient("payments-api");
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        using var firstRequest = PaymentRequest(accountId, amountMinor: 500, idempotencyKey);
+        using var firstRequest = Payments.Request(accountId, amountMinor: 500, idempotencyKey);
         using var firstResponse = await payments.SendAsync(firstRequest);
         Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
 
-        using var secondRequest = PaymentRequest(accountId, amountMinor: 500, idempotencyKey);
+        using var secondRequest = Payments.Request(accountId, amountMinor: 500, idempotencyKey);
         using var secondResponse = await payments.SendAsync(secondRequest);
         Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
 
-        var balance = await ledger.GetFromJsonAsync<BalanceResponse>($"/accounts/{accountId}/balance");
-        Assert.Equal(500, balance!.Balances["GBP"]);
+        Assert.Equal(500, (await ledger.GetBalanceAsync(accountId)).Balances["GBP"]);
     }
 
     [Fact]
     public async Task Settling_a_payment_marks_its_entry_settled()
     {
-        var paymentId = await PostPayment();
+        var paymentId = await PostPaymentAsync();
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
         using var response = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var settlement = await response.Content.ReadFromJsonAsync<SettlementResponse>();
-        Assert.True(settlement!.Settled);
+        Assert.True((await response.ReadEntryAsync()).Settled);
     }
 
     [Fact]
     public async Task Settling_a_payment_twice_succeeds_and_stays_settled()
     {
-        var paymentId = await PostPayment();
+        var paymentId = await PostPaymentAsync();
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
         using var firstResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
@@ -78,8 +72,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
 
         using var secondResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
-        var settlement = await secondResponse.Content.ReadFromJsonAsync<SettlementResponse>();
-        Assert.True(settlement!.Settled);
+        Assert.True((await secondResponse.ReadEntryAsync()).Settled);
     }
 
     [Fact]
@@ -95,44 +88,21 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     [Fact]
     public async Task Posting_a_payment_eventually_settles_the_ledger_entry()
     {
-        var paymentId = await PostPayment();
+        var paymentId = await PostPaymentAsync();
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        // settlement-worker consumes the PaymentAccepted event and settles it asynchronously, so poll
-        // for it rather than asserting immediately.
-        var settled = false;
-        for (var attempt = 0; !settled && attempt < 20; attempt++)
-        {
-            var entry = await ledger.GetFromJsonAsync<SettlementResponse>($"/entries/{paymentId}");
-            settled = entry!.Settled;
-            if (!settled)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(500));
-            }
-        }
-
-        Assert.True(settled);
+        // settlement-worker consumes the PaymentAccepted event and settles the entry asynchronously.
+        await Eventually.UntilAsync(
+            $"payment {paymentId} to be settled",
+            async () => (await ledger.GetEntryAsync(paymentId)).Settled);
     }
 
-    private async Task<Guid> PostPayment()
+    private async Task<Guid> PostPaymentAsync()
     {
         using var payments = fixture.App.CreateHttpClient("payments-api");
-        using var request = PaymentRequest($"acc-{Guid.NewGuid()}", amountMinor: 500);
+        using var request = Payments.Request();
         using var response = await payments.SendAsync(request);
-        var payment = await response.Content.ReadFromJsonAsync<PaymentResponse>();
-        return payment!.PaymentId;
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.ReadPaymentAsync()).PaymentId;
     }
-
-    private static HttpRequestMessage PaymentRequest(string accountId, long amountMinor, string? idempotencyKey = null) =>
-        new(HttpMethod.Post, "/payments")
-        {
-            Headers = { { "Idempotency-Key", idempotencyKey ?? Guid.NewGuid().ToString() } },
-            Content = JsonContent.Create(new { accountId, amountMinor, currency = "GBP" }),
-        };
-
-    private sealed record PaymentResponse(Guid PaymentId);
-
-    private sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
-
-    private sealed record SettlementResponse(Guid EntryId, bool Settled);
 }

@@ -29,21 +29,21 @@ public static class SettlementQueueStats
 
     public static async Task<long> GetSteadyPublishedCountAsync(HttpClient management)
     {
-        var deadline = DateTime.UtcNow + SteadyTimeout;
-        var previous = await GetPublishedCountAsync(management);
-        while (DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(RefreshInterval);
-            var current = await GetPublishedCountAsync(management);
-            if (current is not null && current == previous)
+        // No reading yet, so the first check only records one, and every comparison is between
+        // readings an interval apart.
+        long? previous = null, steady = null;
+        await Eventually.UntilAsync(
+            "the settlement queue's publish count to settle",
+            async () =>
             {
-                return current.Value;
-            }
-
-            previous = current;
-        }
-
-        throw new TimeoutException($"The settlement queue's publish count didn't settle within {SteadyTimeout.TotalSeconds} s.");
+                var current = await GetPublishedCountAsync(management);
+                steady = current is not null && current == previous ? current : null;
+                previous = current;
+                return steady is not null;
+            },
+            SteadyTimeout,
+            RefreshInterval);
+        return steady!.Value;
     }
 
     // Null while the management API doesn't list the queue yet.
