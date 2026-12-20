@@ -221,7 +221,7 @@ dotnet test
 
 | Project | What it tests | Needs |
 | --- | --- | --- |
-| [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: each test class starts the AppHost | Docker; about 1.5 minutes |
+| [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: classes that change the stubbed provider start their own, the rest share one | Docker; about 1 minute |
 | [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness, and that every scenario's patches still apply and it has one trigger file | git; a few seconds |
 
 The services are tested only through the lab, not with unit tests: what matters here is how they

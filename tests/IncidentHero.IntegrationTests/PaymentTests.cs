@@ -2,7 +2,8 @@ namespace IncidentHero.IntegrationTests;
 
 // Posts payments through payments-api and checks the result in ledger-api, the same path as the
 // manual checks in requests.http.
-public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+[Collection<SharedLab>]
+public sealed class PaymentTests(AppHostFixture fixture)
 {
     [Fact]
     public async Task Payment_is_added_to_the_account_balance()

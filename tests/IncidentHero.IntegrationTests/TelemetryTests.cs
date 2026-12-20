@@ -3,7 +3,8 @@ namespace IncidentHero.IntegrationTests;
 // Posts payments and checks their logs reach Loki, the same path as the saved queries in
 // telemetry.http. The logs are what the runbooks, and later the agent, investigate with, so their
 // text is asserted here on purpose.
-public sealed class TelemetryTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+[Collection<SharedLab>]
+public sealed class TelemetryTests(AppHostFixture fixture)
 {
     [Fact]
     public async Task Payment_logs_reach_loki_with_the_payments_trace_id()

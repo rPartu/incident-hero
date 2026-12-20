@@ -181,3 +181,11 @@ Both test projects moved from xUnit 2.9.3 on VSTest to xUnit v3 on Microsoft.Tes
 `TestContext.Current.CancellationToken` (the `Support/` helpers read it themselves), and
 `[assembly: CaptureConsole]` keeps the lab's console logs out of the runner's output: 22,444 lines
 before, 9 after. A deliberately failing assertion still printed its test name, values and stack.
+
+## Read-only test classes share one lab
+
+`PaymentTests`, `TelemetryTests` and `SettlementDeadLetterTests` never change the stubbed provider,
+so they share one lab through the `SharedLab` collection fixture; the three classes that change
+the provider keep their own. A run now starts 4 labs instead of 6. On this 4-core machine xUnit
+already ran at most 4 labs at once, so the peak stayed at 16 containers; the full integration run
+took 1 min 3 s and 1 min 9 s, against 49 s to 1 min 32 s before (the timings vary run to run).

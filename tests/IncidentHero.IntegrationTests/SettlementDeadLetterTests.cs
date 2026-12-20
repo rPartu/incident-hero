@@ -7,7 +7,8 @@ namespace IncidentHero.IntegrationTests;
 // Publishes a malformed message directly to the settlement queue and checks RabbitMQ's delivery
 // limit moves it to the dead-letter queue once settlement-worker's nacks exhaust the 5 retries.
 // It uses the services' own topology rather than declaring one, so it tests what they declare.
-public sealed class SettlementDeadLetterTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+[Collection<SharedLab>]
+public sealed class SettlementDeadLetterTests(AppHostFixture fixture)
 {
     [Fact]
     public async Task Malformed_message_reaches_the_dead_letter_queue_after_five_deliveries()

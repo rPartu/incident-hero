@@ -201,9 +201,10 @@ create the patches by committing the bug, then the fix, in a scratch worktree, a
 ### Tests
 The tests that start the lab are in `tests/IncidentHero.IntegrationTests`; `ScenarioPatchTests`
 and `TriggerCommandTests`, which need only git, are in `tests/ScenarioHarness.Tests`, so they can
-run in seconds without Docker. The test classes that start the lab each get their own `AppHostFixture`, so each has its own
-AppHost and its own provider, and one test's slow or failing provider can't reach another class's
-payments.
+run in seconds without Docker. Each test class that changes the stubbed provider gets its own
+`AppHostFixture`, so it has its own AppHost and its own provider, and one test's slow or failing
+provider can't reach another class's payments. The classes that only read from the lab share one
+through the `SharedLab` collection.
 - **`ProviderTimeoutsTests`**, the regression test
   (`Slow_provider_fails_the_payment_within_3_seconds_with_at_most_3_calls`):
   1. Posts one healthy payment first, so the timing measures the provider budget rather than

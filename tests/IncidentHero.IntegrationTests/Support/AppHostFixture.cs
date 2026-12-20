@@ -3,7 +3,8 @@ using Aspire.Hosting;
 namespace IncidentHero.IntegrationTests.Support;
 
 // Starts the real AppHost (payments-api, ledger-api and settlement-worker) once and shares it with
-// every test in a class, because starting it takes several seconds.
+// every test that uses it, because starting it takes several seconds. Test classes that only read
+// from the lab share one through SharedLab; a class that changes the stubbed provider gets its own.
 public sealed class AppHostFixture : IAsyncLifetime
 {
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(2);
