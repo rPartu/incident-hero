@@ -1,11 +1,12 @@
 using System.Diagnostics;
 
-namespace IncidentHero.IntegrationTests;
+namespace Scenarios.RegressionTests;
 
 // The provider-timeouts scenario's regression test, and a check that the fault leaves the evidence
 // its runbook (and later the agent) relies on. Both slow the stubbed provider down to 10 s per call,
 // the same way the scenario's trigger does. This class gets its own AppHost, so the slow provider
 // can't reach other test classes' payments.
+[Trait("Scenario", "provider-timeouts")]
 public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
 {
     private const int ProviderDelayMilliseconds = 10_000;

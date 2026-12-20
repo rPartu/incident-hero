@@ -105,7 +105,9 @@ scenario it applied by printing it, not by writing a marker file into the worksp
 grading can run one scenario's tests with `--filter-trait "Scenario=provider-timeouts"`.
 
 It needs the integration tests' `Support/` helpers. The project includes them as linked source
-files (`<Compile Include="../IncidentHero.IntegrationTests/Support/**/*.cs" LinkBase="Support" />`).
+files (`<Compile Include="../IncidentHero.IntegrationTests/Support/**/*.cs" LinkBase="Support" />`),
+except `SharedLab.cs`: each regression class starts its own lab, and an unused collection
+definition is an xUnit analyser error (xUnit1073).
 In a copy of a workspace, the regression project sits at the same relative path, and
 `IncidentHero.IntegrationTests/Support` is in the workspace, so the link still resolves when
 grading.

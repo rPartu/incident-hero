@@ -11,5 +11,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/IncidentHero.IntegrationTests/IncidentHero.IntegrationTests.csproj" />
     <Project Path="tests/ScenarioHarness.Tests/ScenarioHarness.Tests.csproj" />
+    <Project Path="tests/Scenarios.RegressionTests/Scenarios.RegressionTests.csproj" />
   </Folder>
 </Solution>

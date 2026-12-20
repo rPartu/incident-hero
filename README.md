@@ -216,13 +216,14 @@ dotnet test
 
 - `dotnet build` fails on any compiler or analyser warning (`Directory.Build.props` turns warnings into errors).
 - `dotnet format --verify-no-changes` fails when code doesn't match `.editorconfig`; run `dotnet format` to fix it.
-- `dotnet test` runs both test projects in `tests/`. They use xUnit v3 on Microsoft.Testing.Platform
+- `dotnet test` runs all three test projects in `tests/`. They use xUnit v3 on Microsoft.Testing.Platform
   (set in `global.json`), so a test project is an executable and `dotnet test` takes `--project`.
 
 | Project | What it tests | Needs |
 | --- | --- | --- |
 | [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: classes that change the stubbed provider start their own, the rest share one | Docker; about 1 minute |
 | [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness, and that every scenario's patches still apply and it has one trigger file | git; a few seconds |
+| [`Scenarios.RegressionTests`](tests/Scenarios.RegressionTests) | Each scenario's regression test: fails with its defect, passes with its fix. Tagged with the scenario's name, and kept out of the workspace the agent sees | Docker; about 1 minute |
 
 The services are tested only through the lab, not with unit tests: what matters here is how they
 behave together, and the lab is what the agent will investigate. To run one project, for example
@@ -236,6 +237,12 @@ Options after `--` go to xUnit, for example one class:
 
 ```bash
 dotnet test --project tests/IncidentHero.IntegrationTests -- --filter-class IncidentHero.IntegrationTests.PaymentTests
+```
+
+or one scenario's regression tests:
+
+```bash
+dotnet test --project tests/Scenarios.RegressionTests -- --filter-trait "Scenario=provider-timeouts"
 ```
 
 ## Licence

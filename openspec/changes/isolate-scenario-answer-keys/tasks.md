@@ -2,7 +2,7 @@
 
 ## 1. Regression tests in their own project
 
-- [ ] 1.1 Create `tests/Scenarios.RegressionTests` and move `ProviderTimeoutsTests` into it in the same step (under xUnit v3 a project with no tests fails `dotnet test` with exit code 8). The project:
+- [x] 1.1 Create `tests/Scenarios.RegressionTests` and move `ProviderTimeoutsTests` into it in the same step (under xUnit v3 a project with no tests fails `dotnet test` with exit code 8). The project:
   - is an xUnit v3 executable referencing the AppHost;
   - links the integration tests' `Support/` helpers as source (`LinkBase="Support"`);
   - has the same global usings and `[assembly: CaptureConsole]`;
