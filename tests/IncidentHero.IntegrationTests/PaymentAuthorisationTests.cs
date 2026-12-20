@@ -6,7 +6,7 @@ namespace IncidentHero.IntegrationTests;
 public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
 {
     [Fact]
-    public async Task Healthy_provider_authorises_the_payment_once_before_it_is_recorded()
+    public async Task Healthy_provider_authorises_the_payment_once()
     {
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var payments = fixture.App.CreateHttpClient("payments-api");
