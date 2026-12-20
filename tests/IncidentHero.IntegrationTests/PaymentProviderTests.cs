@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace IncidentHero.IntegrationTests;
 
-// Checks the stubbed payment provider does what scenario triggers rely on: it answers straight away
+// Checks the stubbed payment provider behaves as the lab relies on: it answers straight away
 // by default, and a mapping posted to WireMock's admin API slows it down or makes it fail without a
 // restart. This class gets its own AppHost, so changing the provider here can't affect other tests.
 // Each test removes the mapping it adds, so the provider is back to its default for the next one.

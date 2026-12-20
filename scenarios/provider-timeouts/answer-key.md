@@ -1,4 +1,10 @@
-# Runbook: payments failing while the payment provider is slow
+<!-- ANSWER-KEY-CANARY a1fb2a22-cc65-429c-9684-b1e84e442761 -->
+# Answer key: payments failing while the payment provider is slow
+
+This is the answer to the provider-timeouts scenario: what an investigator should find, the root
+cause and the fix, and how to grade a proposed fix. It never goes into the workspace the
+investigator gets (see the README's "Running a scenario"). The line at the top is a canary: if it
+turns up anywhere an investigator can read, this file leaked.
 
 The payment provider (a third party) is answering slowly, and payments-api waits far too long on
 it. Most payments fail with a 502, and the ones that don't fail fast hang for 10 s or more.
@@ -153,7 +159,7 @@ dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
 ```
 
 The trigger lasts until the lab restarts. To see the fix, stop the lab, apply `fix.patch` in the
-worktree, start the lab and trigger again:
+workspace, start the lab and trigger again:
 
 ```bash
 git -C ../incident-hero-workspace apply "$PWD/scenarios/provider-timeouts/fix.patch"
@@ -161,11 +167,33 @@ git -C ../incident-hero-workspace apply "$PWD/scenarios/provider-timeouts/fix.pa
 
 When done, stop the lab and run `dotnet run --project src/ScenarioHarness -- reset`.
 
+### Grading a fix
+
+The scenario's regression test fails with the defect and passes with a correct fix. It lives in
+`tests/Scenarios.RegressionTests`, which is kept out of the workspace, so grade a copy of it. With
+Docker running and the lab stopped, from the repo root:
+
+```bash
+cp -r ../incident-hero-workspace ../incident-hero-grading
+```
+
+```bash
+cp -r tests/Scenarios.RegressionTests ../incident-hero-grading/tests/
+```
+
+```bash
+dotnet test --project ../incident-hero-grading/tests/Scenarios.RegressionTests -- --filter-trait "Scenario=provider-timeouts"
+```
+
+Both tests pass with a correct fix; without one, the first fails because the payment takes far
+longer than 3 s. Delete `../incident-hero-grading` afterwards.
+
 ### Regenerating the patches
 
 `ScenarioPatchTests` fails when a code change stops `defect.patch` or `fix.patch` applying. To
 regenerate them, in a scratch worktree of the current commit: make the defect change in
 `src/PaymentsApi/Program.cs` and commit it, save `git diff HEAD~1 HEAD` as `defect.patch`, then
-restore the file from `HEAD~1`, commit, and save `git diff HEAD~1 HEAD` as `fix.patch`. Check that
-both pass `git apply --check` in order, and that the worktree then matches the commit you started
-from.
+restore the file from `HEAD~1`, commit, and save `git diff HEAD~1 HEAD` as `fix.patch`. Put the
+canary line back at the top of `fix.patch` (git ignores anything before the first `diff --git`).
+Check that both pass `git apply --check` in order, and that the worktree then matches the commit you
+started from.

@@ -1,3 +1,4 @@
+ANSWER-KEY-CANARY a2fce188-8c7d-40ad-a4bf-0b8707b70fee
 diff --git a/src/PaymentsApi/Program.cs b/src/PaymentsApi/Program.cs
 index 67b58dc..7454ec8 100644
 --- a/src/PaymentsApi/Program.cs

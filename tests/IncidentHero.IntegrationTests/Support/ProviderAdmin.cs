@@ -2,8 +2,7 @@ using System.Text.Json;
 
 namespace IncidentHero.IntegrationTests.Support;
 
-// Talks to the stubbed payment provider's admin API (WireMock's /__admin), the same way a scenario
-// trigger does: add a mapping that changes how POST /authorize answers, remove it again, and count
+// Talks to the stubbed payment provider's admin API (WireMock's /__admin): add a mapping that changes how POST /authorize answers, remove it again, and count
 // the authorisation requests the provider received.
 public static class ProviderAdmin
 {

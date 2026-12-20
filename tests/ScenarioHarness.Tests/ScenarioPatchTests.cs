@@ -27,7 +27,7 @@ public sealed class ScenarioPatchTests
             var check = Git.Run(workspace, "apply", "--check", fixPatch);
             Assert.True(check.Succeeded,
                 $"Scenario '{scenario}': fix.patch no longer applies on top of defect.patch. " +
-                $"Regenerate it as described in the scenario's runbook. git said: {check.Output}");
+                $"Regenerate it as described in the scenario's answer key. git said: {check.Output}");
         }
         finally
         {

@@ -29,7 +29,7 @@ public sealed class TriggerCommandTests : IDisposable
     [Fact]
     public void Fails_when_the_scenario_has_no_trigger_file()
     {
-        AddScenarioFile("no-trigger", "runbook.md");
+        AddScenarioFile("no-trigger", "answer-key.md");
 
         var error = Assert.Throws<HarnessException>(() => Command(new FakeTrigger("wiremock.json")).Find("no-trigger"));
         Assert.Contains("has no trigger file. Add one of: wiremock.json", error.Message);

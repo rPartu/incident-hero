@@ -2,8 +2,7 @@
 
   <!-- Integration tests: they run against the whole lab, started through the AppHost, so they need
        Docker. Classes that change the stubbed provider get a lab of their own; the rest share one
-       (Support/SharedLab.cs). Shared helpers for talking to the lab are in Support/; the scenario
-       regression tests (tests/Scenarios.RegressionTests) reuse them as linked source. -->
+       (Support/SharedLab.cs). Shared helpers for talking to the lab are in Support/. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>

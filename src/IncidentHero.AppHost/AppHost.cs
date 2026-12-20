@@ -37,12 +37,12 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
     .WaitFor(rabbitMq);
 
 // A stand-in for a third-party payment provider: a WireMock.Net container that answers
-// POST /authorize with success. Scenario triggers change its delay and errors at runtime through
-// WireMock's admin API (/__admin), which is why the host port is fixed: the harness needs a known
+// POST /authorize with success. Its delay and errors can be changed at runtime through WireMock's
+// admin API (/__admin), which is why the host port is fixed: tools outside the lab need a known
 // address. Tests still get a random port, because the testing builder randomises them.
 // Like a real third party, it sends no telemetry; the lab only sees payments-api's side of the
-// calls. Pinned to a version so an image upgrade can't silently change the scenario.
-// The default stub has a low priority (WireMock tries lower numbers first), so a trigger's mapping
+// calls. Pinned to a version so an image upgrade can't silently change how it behaves.
+// The default stub has a low priority (WireMock tries lower numbers first), so a mapping added later
 // for the same path wins without replacing it.
 const int providerPort = 9091;
 const int defaultStubPriority = 100;

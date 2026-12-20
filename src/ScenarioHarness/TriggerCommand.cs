@@ -28,7 +28,7 @@ public sealed class TriggerCommand
     {
         var (trigger, path) = Find(scenario);
         var done = await trigger.TriggerAsync(path, cancellationToken);
-        Console.WriteLine($"Triggered '{scenario}': {done} The scenario's runbook says what to expect.");
+        Console.WriteLine($"Triggered '{scenario}': {done} The scenario's answer key says what to expect.");
     }
 
     // Finds the one trigger whose file is in the scenario's folder.

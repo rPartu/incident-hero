@@ -31,8 +31,8 @@
 
 ## 3. Answer keys, canaries and the leak test
 
-- [ ] 3.1 Rename `scenarios/provider-timeouts/runbook.md` to `answer-key.md` and add the grading steps (copy the workspace, add `tests/Scenarios.RegressionTests`, run it filtered by the scenario's trait). Add canaries (`ANSWER-KEY-CANARY <guid>`, a new GUID for each file): as an HTML comment on the answer key's first line, on a line before the first `diff --git` in `fix.patch`, and as a comment on the regression test file's first line. Update the README's description of a scenario folder. Verify `ScenarioPatchTests` still passes and the three GUIDs differ
-- [ ] 3.2 Remove the giveaways:
+- [x] 3.1 Rename `scenarios/provider-timeouts/runbook.md` to `answer-key.md` and add the grading steps (copy the workspace, add `tests/Scenarios.RegressionTests`, run it filtered by the scenario's trait). Add canaries (`ANSWER-KEY-CANARY <guid>`, a new GUID for each file): as an HTML comment on the answer key's first line, on a line before the first `diff --git` in `fix.patch`, and as a comment on the regression test file's first line. Update the README's description of a scenario folder. Verify `ScenarioPatchTests` still passes and the three GUIDs differ
+- [x] 3.2 Remove the giveaways:
   - drop the `Title` from `wiremock.json`;
   - reword the comments that mention scenarios: `AppHost.cs` (two places), `PaymentProviderTests.cs`, `Support/ProviderAdmin.cs`;
   - relabel `<!-- ScenarioHarness -->` in `Directory.Packages.props` as `<!-- Lab tooling -->`.

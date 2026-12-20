@@ -164,8 +164,9 @@ sum(rate(http_client_request_duration_seconds_count{service_name="load-generator
 ## Running a scenario
 
 Each fault scenario lives in [`scenarios/<name>/`](scenarios): the defect as a patch
-(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), a runbook
-(`runbook.md`) and one trigger file, whose name says how the harness sets the fault off:
+(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), an answer key
+(`answer-key.md`: the symptoms, the root cause, the fix and how to grade one) and one trigger file,
+whose name says how the harness sets the fault off:
 `wiremock.json` is a mapping posted to the stubbed payment provider.
 
 The scenario harness plants the defect in a workspace beside this repo,
@@ -199,7 +200,7 @@ Once it's up, set the fault off from this repo, in another terminal:
 dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
 ```
 
-Then watch it in Grafana, and follow the scenario's runbook. The trigger lasts until the lab
+Then watch it in Grafana; the scenario's answer key says what you should see. The trigger lasts until the lab
 restarts. When you're done, stop the lab and remove the workspace, which discards anything changed
 in it:
 

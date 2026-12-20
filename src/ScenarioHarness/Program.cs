@@ -4,7 +4,7 @@
 //   dotnet run --project src/ScenarioHarness -- trigger <scenario> set the fault off in the running lab
 //   dotnet run --project src/ScenarioHarness -- reset              remove the workspace
 //
-// Each scenario lives in scenarios/<name>/: defect.patch, fix.patch, runbook.md and one trigger
+// Each scenario lives in scenarios/<name>/: defect.patch, fix.patch, answer-key.md and one trigger
 // file, whose name says which kind of trigger sets it off (see Triggers/). The workspace sits beside
 // the repo, at ../incident-hero-workspace, and holds only the lab's code with the defect committed
 // in (see Workspace.cs), so the main checkout never changes.
