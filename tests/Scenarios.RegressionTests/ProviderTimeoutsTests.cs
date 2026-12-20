@@ -13,6 +13,10 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
     private const int ProviderDelayMilliseconds = 10_000;
     private static readonly TimeSpan PaymentBudget = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan TimingMargin = TimeSpan.FromSeconds(1);
+    // How long the test waits for the slow-provider payment. Only that payment is capped: a lab that
+    // has just started (a busy CI runner starting several labs at once) can take longer than this
+    // over its warm-up payment.
+    private static readonly TimeSpan PaymentWait = TimeSpan.FromSeconds(10);
 
     // The regression test. With the scenario's defect (long timeouts, more retries) payments-api holds
     // the request open for up to a minute and calls the provider up to 6 times, so this fails.
@@ -22,7 +26,6 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var payments = fixture.App.CreateHttpClient("payments-api");
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
-        payments.Timeout = TimeSpan.FromSeconds(10);
         var idempotencyKey = Guid.NewGuid().ToString();
         var accountId = Payments.NewAccountId();
 
@@ -37,15 +40,17 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         try
         {
             using var request = Payments.Request(accountId, idempotencyKey: idempotencyKey);
+            using var wait = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            wait.CancelAfter(PaymentWait);
             var stopwatch = Stopwatch.StartNew();
             HttpResponseMessage response;
             try
             {
-                response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
+                response = await payments.SendAsync(request, wait.Token);
             }
-            catch (TaskCanceledException)
+            catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
             {
-                Assert.Fail($"payments-api did not answer within {payments.Timeout.TotalSeconds} s: it is waiting on the slow provider instead of failing fast.");
+                Assert.Fail($"payments-api did not answer within {PaymentWait.TotalSeconds} s: it is waiting on the slow provider instead of failing fast.");
                 return;
             }
 
