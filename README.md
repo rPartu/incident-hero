@@ -216,7 +216,8 @@ dotnet test
 
 - `dotnet build` fails on any compiler or analyser warning (`Directory.Build.props` turns warnings into errors).
 - `dotnet format --verify-no-changes` fails when code doesn't match `.editorconfig`; run `dotnet format` to fix it.
-- `dotnet test` runs both test projects in `tests/`.
+- `dotnet test` runs both test projects in `tests/`. They use xUnit v3 on Microsoft.Testing.Platform
+  (set in `global.json`), so a test project is an executable and `dotnet test` takes `--project`.
 
 | Project | What it tests | Needs |
 | --- | --- | --- |
@@ -228,7 +229,13 @@ behave together, and the lab is what the agent will investigate. To run one proj
 the fast one while working on the harness:
 
 ```bash
-dotnet test tests/ScenarioHarness.Tests
+dotnet test --project tests/ScenarioHarness.Tests
+```
+
+Options after `--` go to xUnit, for example one class:
+
+```bash
+dotnet test --project tests/IncidentHero.IntegrationTests -- --filter-class IncidentHero.IntegrationTests.PaymentTests
 ```
 
 ## Licence

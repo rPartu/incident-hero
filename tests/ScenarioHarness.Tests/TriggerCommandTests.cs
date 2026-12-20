@@ -20,7 +20,7 @@ public sealed class TriggerCommandTests : IDisposable
         var sql = new FakeTrigger("trigger.sql");
         var path = AddScenarioFile("slow-provider", "wiremock.json");
 
-        await new TriggerCommand([wireMock, sql], new HarnessPaths(_repoRoot)).RunAsync("slow-provider", CancellationToken.None);
+        await new TriggerCommand([wireMock, sql], new HarnessPaths(_repoRoot)).RunAsync("slow-provider", TestContext.Current.CancellationToken);
 
         Assert.Equal([path], wireMock.Paths);
         Assert.Empty(sql.Paths);

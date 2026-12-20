@@ -13,7 +13,7 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
         var idempotencyKey = Guid.NewGuid().ToString();
 
         using var request = Payments.Request(amountMinor: 700, idempotencyKey: idempotencyKey);
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(1, await ProviderAdmin.CountAuthorizeRequestsAsync(provider, idempotencyKey));
@@ -33,10 +33,10 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
         try
         {
             using var request = Payments.Request(accountId, amountMinor: 900);
-            using var response = await payments.SendAsync(request);
+            using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
             Assert.True((int)response.StatusCode >= 500, $"Got {response.StatusCode}.");
-            Assert.DoesNotContain("paymentId", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("paymentId", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
@@ -48,7 +48,7 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
 
         // Then one payment with the provider healthy again, so the count below must move by exactly
         // 1: that shows the count is being read, and that the failed payment published nothing.
-        using (var healthy = await payments.SendAsync(Payments.Request(amountMinor: 100)))
+        using (var healthy = await payments.SendAsync(Payments.Request(amountMinor: 100), TestContext.Current.CancellationToken))
         {
             Assert.Equal(HttpStatusCode.Created, healthy.StatusCode);
         }
@@ -70,14 +70,14 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
         // Amount 0, with a key so the provider's request log could show it if it were called.
         var idempotencyKey = Guid.NewGuid().ToString();
         using var zeroAmount = Payments.Request(amountMinor: 0, idempotencyKey: idempotencyKey);
-        using var zeroAmountResponse = await payments.SendAsync(zeroAmount);
+        using var zeroAmountResponse = await payments.SendAsync(zeroAmount, TestContext.Current.CancellationToken);
 
         // No Idempotency-Key at all.
         using var missingKey = new HttpRequestMessage(HttpMethod.Post, "/payments")
         {
             Content = JsonContent.Create(new { accountId = "acc-1", amountMinor = 500, currency = "GBP" }),
         };
-        using var missingKeyResponse = await payments.SendAsync(missingKey);
+        using var missingKeyResponse = await payments.SendAsync(missingKey, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, zeroAmountResponse.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, missingKeyResponse.StatusCode);

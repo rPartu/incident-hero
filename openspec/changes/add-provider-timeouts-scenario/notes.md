@@ -8,7 +8,7 @@ Run in the scenario worktree (`../incident-hero-scenario`), on top of the commit
 patches, with:
 
 ```bash
-dotnet test tests/IncidentHero.IntegrationTests --filter "FullyQualifiedName~ProviderTimeoutsTests.Slow_provider_fails"
+dotnet test --project tests/IncidentHero.IntegrationTests -- --filter-method "IncidentHero.IntegrationTests.ProviderTimeoutsTests.Slow_provider_fails*"
 ```
 
 | Code | Result | Time | Message |
@@ -173,3 +173,11 @@ Loki and Tempo queries (`Telemetry`), and the payments request builder and respo
 services' own queues, waiting for them to be declared instead of declaring its own copy. The full
 suite passed twice in a row, and the publish-count assertion still failed ("but 2 were
 published") against a payments-api changed to publish on a provider failure.
+
+## Tests moved to xUnit v3 during code review
+
+Both test projects moved from xUnit 2.9.3 on VSTest to xUnit v3 on Microsoft.Testing.Platform
+(`global.json` opts `dotnet test` in). Fixtures return `ValueTask`, every async call in a test passes
+`TestContext.Current.CancellationToken` (the `Support/` helpers read it themselves), and
+`[assembly: CaptureConsole]` keeps the lab's console logs out of the runner's output: 22,444 lines
+before, 9 after. A deliberately failing assertion still printed its test name, values and stack.

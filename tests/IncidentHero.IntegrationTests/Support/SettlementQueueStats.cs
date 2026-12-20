@@ -18,7 +18,7 @@ public static class SettlementQueueStats
     {
         // The AMQP connection string carries the generated credentials, which the management API
         // accepts too.
-        var connectionString = await fixture.App.GetConnectionStringAsync("rabbitmq");
+        var connectionString = await fixture.App.GetConnectionStringAsync("rabbitmq", TestContext.Current.CancellationToken);
         var credentials = Uri.UnescapeDataString(new Uri(connectionString!).UserInfo);
 
         var client = new HttpClient { BaseAddress = fixture.App.GetEndpoint("rabbitmq", "management") };
@@ -50,14 +50,14 @@ public static class SettlementQueueStats
     private static async Task<long?> GetPublishedCountAsync(HttpClient management)
     {
         // %2F is the default virtual host, "/".
-        using var response = await management.GetAsync("/api/queues/%2F/settlement");
+        using var response = await management.GetAsync("/api/queues/%2F/settlement", TestContext.Current.CancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             return null;
         }
 
         response.EnsureSuccessStatusCode();
-        using var queue = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var queue = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return queue.RootElement.TryGetProperty("message_stats", out var stats) && stats.TryGetProperty("publish", out var publish)
             ? publish.GetInt64()
             : 0;

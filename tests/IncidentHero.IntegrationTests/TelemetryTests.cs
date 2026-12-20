@@ -16,7 +16,7 @@ public sealed class TelemetryTests(AppHostFixture fixture) : IClassFixture<AppHo
         using var request = Payments.Request();
         request.Headers.Add("traceparent", $"00-{traceId}-0123456789abcdef-01");
 
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         // trace_id is structured metadata, not a stream label, so it is filtered after the selector.
@@ -30,7 +30,7 @@ public sealed class TelemetryTests(AppHostFixture fixture) : IClassFixture<AppHo
         using var telemetry = Telemetry.Create(fixture);
         using var request = Payments.Request();
 
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var paymentId = (await response.ReadPaymentAsync()).PaymentId;

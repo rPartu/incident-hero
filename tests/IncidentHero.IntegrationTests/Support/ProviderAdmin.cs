@@ -11,7 +11,7 @@ public static class ProviderAdmin
 
     public static async Task<HttpClient> CreateClientAsync(AppHostFixture fixture)
     {
-        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("payment-provider").WaitAsync(ProviderStartTimeout);
+        await fixture.App.ResourceNotifications.WaitForResourceHealthyAsync("payment-provider").WaitAsync(ProviderStartTimeout, TestContext.Current.CancellationToken);
         return fixture.App.CreateHttpClient("payment-provider");
     }
 
@@ -28,14 +28,14 @@ public static class ProviderAdmin
             Response = new { StatusCode = statusCode, Delay = delayMilliseconds },
         };
 
-        using var response = await provider.PostAsJsonAsync("/__admin/mappings", mapping);
+        using var response = await provider.PostAsJsonAsync("/__admin/mappings", mapping, TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
         return mappingId;
     }
 
     public static async Task RemoveMappingAsync(HttpClient provider, Guid mappingId)
     {
-        using var response = await provider.DeleteAsync($"/__admin/mappings/{mappingId}");
+        using var response = await provider.DeleteAsync($"/__admin/mappings/{mappingId}", TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
@@ -43,7 +43,7 @@ public static class ProviderAdmin
     // Idempotency-Key. payments-api forwards the client's key, so this is the calls for one payment.
     public static async Task<int> CountAuthorizeRequestsAsync(HttpClient provider, string idempotencyKey)
     {
-        using var log = JsonDocument.Parse(await provider.GetStringAsync("/__admin/requests"));
+        using var log = JsonDocument.Parse(await provider.GetStringAsync("/__admin/requests", TestContext.Current.CancellationToken));
         return log.RootElement.EnumerateArray()
             .Select(entry => entry.GetProperty("Request"))
             .Count(request =>
@@ -56,7 +56,7 @@ public static class ProviderAdmin
     // Every POST /authorize request in the provider's request log, whatever its key.
     public static async Task<int> CountAllAuthorizeRequestsAsync(HttpClient provider)
     {
-        using var log = JsonDocument.Parse(await provider.GetStringAsync("/__admin/requests"));
+        using var log = JsonDocument.Parse(await provider.GetStringAsync("/__admin/requests", TestContext.Current.CancellationToken));
         return log.RootElement.EnumerateArray()
             .Count(entry => entry.GetProperty("Request").GetProperty("Path").GetString() == "/authorize");
     }

@@ -34,8 +34,8 @@ public sealed class Telemetry(HttpClient grafana) : IDisposable
     {
         try
         {
-            using var response = await grafana.GetAsync(url);
-            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync() : "{}";
+            using var response = await grafana.GetAsync(url, TestContext.Current.CancellationToken);
+            return response.IsSuccessStatusCode ? await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken) : "{}";
         }
         catch (HttpRequestException)
         {

@@ -14,7 +14,7 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
 
         var stopwatch = Stopwatch.StartNew();
-        using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }));
+        using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1), $"Took {stopwatch.Elapsed}.");
@@ -28,7 +28,7 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
         try
         {
             var stopwatch = Stopwatch.StartNew();
-            using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }));
+            using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }), TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(stopwatch.Elapsed >= TimeSpan.FromSeconds(10), $"Took {stopwatch.Elapsed}.");
@@ -46,7 +46,7 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
         var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 503, delayMilliseconds: 0);
         try
         {
-            using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }));
+            using var response = await provider.PostAsync("/authorize", JsonContent.Create(new { }), TestContext.Current.CancellationToken);
 
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         }

@@ -12,9 +12,9 @@ public sealed class SettlementDeadLetterTests(AppHostFixture fixture) : IClassFi
     [Fact]
     public async Task Malformed_message_reaches_the_dead_letter_queue_after_five_deliveries()
     {
-        var connectionString = await fixture.App.GetConnectionStringAsync("rabbitmq");
+        var connectionString = await fixture.App.GetConnectionStringAsync("rabbitmq", TestContext.Current.CancellationToken);
         Assert.NotNull(connectionString);
-        await using var connection = await new ConnectionFactory { Uri = new Uri(connectionString) }.CreateConnectionAsync();
+        await using var connection = await new ConnectionFactory { Uri = new Uri(connectionString) }.CreateConnectionAsync(TestContext.Current.CancellationToken);
 
         // payments-api and settlement-worker declare the queues at startup, but the fixture only
         // knows their processes are running, not that they have finished declaring.
@@ -22,12 +22,12 @@ public sealed class SettlementDeadLetterTests(AppHostFixture fixture) : IClassFi
             "the services to declare the settlement queues",
             async () => await QueueExistsAsync(connection, "settlement") && await QueueExistsAsync(connection, "settlement-dead-letter"));
 
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.BasicPublishAsync(exchange: string.Empty, routingKey: "settlement", body: "not valid json"u8.ToArray());
+        await using var channel = await connection.CreateChannelAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await channel.BasicPublishAsync(exchange: string.Empty, routingKey: "settlement", body: "not valid json"u8.ToArray(), cancellationToken: TestContext.Current.CancellationToken);
 
         var deadLettered = await Eventually.UntilAsync(
             "the malformed message to reach settlement-dead-letter",
-            () => channel.BasicGetAsync("settlement-dead-letter", autoAck: true));
+            () => channel.BasicGetAsync("settlement-dead-letter", autoAck: true, TestContext.Current.CancellationToken));
         Assert.Equal("not valid json", Encoding.UTF8.GetString(deadLettered.Body.ToArray()));
     }
 

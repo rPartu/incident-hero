@@ -26,7 +26,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
 
         // One normal payment first, so the timing below measures the provider budget, not
         // payments-api's first request (cold code paths, new connections, service discovery).
-        using (var warmUp = await payments.SendAsync(Payments.Request()))
+        using (var warmUp = await payments.SendAsync(Payments.Request(), TestContext.Current.CancellationToken))
         {
             Assert.Equal(HttpStatusCode.Created, warmUp.StatusCode);
         }
@@ -39,7 +39,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
             HttpResponseMessage response;
             try
             {
-                response = await payments.SendAsync(request);
+                response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
             }
             catch (TaskCanceledException)
             {
@@ -54,7 +54,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
             }
 
             // WireMock logs a request only once it has answered it, after the delay.
-            await Task.Delay(TimeSpan.FromMilliseconds(ProviderDelayMilliseconds) + TimingMargin);
+            await Task.Delay(TimeSpan.FromMilliseconds(ProviderDelayMilliseconds) + TimingMargin, TestContext.Current.CancellationToken);
             var calls = await ProviderAdmin.CountAuthorizeRequestsAsync(provider, idempotencyKey);
             Assert.InRange(calls, 1, 3);
 
@@ -81,7 +81,7 @@ public sealed class ProviderTimeoutsTests(AppHostFixture fixture) : IClassFixtur
         {
             using var request = Payments.Request();
             request.Headers.Add("traceparent", $"00-{traceId}-0123456789abcdef-01");
-            using var response = await payments.SendAsync(request);
+            using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
             Assert.True((int)response.StatusCode >= 500, $"Got {response.StatusCode}.");
         }
         finally

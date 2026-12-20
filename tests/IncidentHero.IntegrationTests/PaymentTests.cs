@@ -12,7 +12,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
         using var request = Payments.Request(accountId, amountMinor: 1250);
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.NotEqual(Guid.Empty, (await response.ReadPaymentAsync()).PaymentId);
@@ -25,7 +25,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         using var payments = fixture.App.CreateHttpClient("payments-api");
 
         using var request = Payments.Request(amountMinor: 0);
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -39,11 +39,11 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
         using var firstRequest = Payments.Request(accountId, amountMinor: 500, idempotencyKey);
-        using var firstResponse = await payments.SendAsync(firstRequest);
+        using var firstResponse = await payments.SendAsync(firstRequest, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
 
         using var secondRequest = Payments.Request(accountId, amountMinor: 500, idempotencyKey);
-        using var secondResponse = await payments.SendAsync(secondRequest);
+        using var secondResponse = await payments.SendAsync(secondRequest, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
 
         Assert.Equal(500, (await ledger.GetBalanceAsync(accountId)).Balances["GBP"]);
@@ -55,7 +55,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         var paymentId = await PostPaymentAsync();
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        using var response = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+        using var response = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True((await response.ReadEntryAsync()).Settled);
@@ -67,10 +67,10 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
         var paymentId = await PostPaymentAsync();
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        using var firstResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+        using var firstResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
 
-        using var secondResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null);
+        using var secondResponse = await ledger.PostAsync($"/entries/{paymentId}/settle", content: null, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
         Assert.True((await secondResponse.ReadEntryAsync()).Settled);
     }
@@ -80,7 +80,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     {
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
 
-        using var response = await ledger.PostAsync($"/entries/{Guid.NewGuid()}/settle", content: null);
+        using var response = await ledger.PostAsync($"/entries/{Guid.NewGuid()}/settle", content: null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -101,7 +101,7 @@ public sealed class PaymentTests(AppHostFixture fixture) : IClassFixture<AppHost
     {
         using var payments = fixture.App.CreateHttpClient("payments-api");
         using var request = Payments.Request();
-        using var response = await payments.SendAsync(request);
+        using var response = await payments.SendAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.ReadPaymentAsync()).PaymentId;
     }

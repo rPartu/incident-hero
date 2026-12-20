@@ -10,7 +10,7 @@ public sealed class AppHostFixture : IAsyncLifetime
 
     public DistributedApplication App { get; private set; } = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         // "Testing" tells AppHost.cs to skip the dev Postgres volume, so each run gets a fresh,
         // disposable one instead of growing the shared dev data forever.
@@ -23,5 +23,5 @@ public sealed class AppHostFixture : IAsyncLifetime
         await App.ResourceNotifications.WaitForResourceHealthyAsync("settlement-worker").WaitAsync(StartTimeout);
     }
 
-    public async Task DisposeAsync() => await App.DisposeAsync();
+    public ValueTask DisposeAsync() => App.DisposeAsync();
 }
