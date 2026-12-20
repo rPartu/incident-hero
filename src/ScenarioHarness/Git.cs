@@ -21,9 +21,12 @@ public static class Git
 
         using var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException("Could not start git. Is it installed and on the PATH?");
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        // Read stderr while reading stdout: reading them one after the other can deadlock if git
+        // fills the stderr pipe while the harness is still waiting for stdout to end.
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
-        return new GitResult(process.ExitCode, output.Trim());
+        return new GitResult(process.ExitCode, (output + error.Result).Trim());
     }
 }
 
