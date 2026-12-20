@@ -185,8 +185,10 @@ cp -r tests/Scenarios.RegressionTests ../incident-hero-grading/tests/
 dotnet test --project ../incident-hero-grading/tests/Scenarios.RegressionTests -- --filter-trait "Scenario=provider-timeouts"
 ```
 
-Both tests pass with a correct fix; without one, the first fails because the payment takes far
-longer than 3 s. Delete `../incident-hero-grading` afterwards.
+Both tests pass with a correct fix. With the defect still there, both fail: the first because
+payments-api doesn't answer within 10 s, the second because the payment's trace has more than 3
+calls to the provider. It takes about 3 minutes, most of it the second test waiting for 3 calls
+that never settle at 3. Delete `../incident-hero-grading` afterwards.
 
 ### Regenerating the patches
 

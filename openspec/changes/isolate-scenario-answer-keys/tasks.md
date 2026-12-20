@@ -52,7 +52,7 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Run the proposal's Check end to end and record the results in the change's notes:
+- [x] 5.1 Run the proposal's Check end to end and record the results in the change's notes:
   1. Run `apply provider-timeouts` and inspect the workspace: no answer-key paths, one commit, an empty `git diff`.
   2. Start the lab from the workspace and trigger: the answer key's symptoms appear in Grafana.
   3. Grade by hand. The regression tests pass on the main code. In a copy of the workspace with `tests/Scenarios.RegressionTests` added, they fail, then pass once `fix.patch` is applied to the copy.
