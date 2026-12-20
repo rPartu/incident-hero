@@ -8,7 +8,7 @@ Run in the scenario worktree (`../incident-hero-scenario`), on top of the commit
 patches, with:
 
 ```bash
-dotnet test tests/IncidentHero.Tests --filter "FullyQualifiedName~ProviderTimeoutsTests.Slow_provider_fails"
+dotnet test tests/IncidentHero.IntegrationTests --filter "FullyQualifiedName~ProviderTimeoutsTests.Slow_provider_fails"
 ```
 
 | Code | Result | Time | Message |
@@ -158,3 +158,9 @@ became `wiremock.json`. Checked against the built harness:
 - `reset` removed the worktree, and a second `reset` found nothing to remove.
 
 `TriggerCommandTests` (9 tests) cover choosing the trigger without git or the lab.
+
+## Tests split by kind during code review
+
+The single test project became two: `tests/IncidentHero.IntegrationTests` (the AppHost test
+classes, with their helpers in `Support/`) and `tests/ScenarioHarness.Tests` (`TriggerCommandTests`
+and `ScenarioPatchTests`, which need git but not Docker).

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ScenarioHarness;
 using ScenarioHarness.Triggers;
 
-namespace IncidentHero.Tests;
+namespace ScenarioHarness.Tests;
 
 // Checks how the harness picks the trigger for a scenario: by the one trigger file in the scenario's
 // folder. Uses fake triggers in a temporary scenarios folder, so it needs neither git nor the lab,

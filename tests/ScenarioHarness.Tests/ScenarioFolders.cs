@@ -1,6 +1,6 @@
 using ScenarioHarness;
 
-namespace IncidentHero.Tests;
+namespace ScenarioHarness.Tests;
 
 // The repository's scenario folders, for tests that check every scenario. Found with git, so the
 // tests run from any directory inside the repository.

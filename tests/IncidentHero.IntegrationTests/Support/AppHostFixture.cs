@@ -1,6 +1,6 @@
 using Aspire.Hosting;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests.Support;
 
 // Starts the real AppHost (payments-api, ledger-api and settlement-worker) once and shares it with
 // every test in a class, because starting it takes several seconds.

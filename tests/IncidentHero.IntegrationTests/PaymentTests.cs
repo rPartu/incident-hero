@@ -1,4 +1,4 @@
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // Posts payments through payments-api and checks the result in ledger-api, the same path as the
 // manual checks in requests.http.

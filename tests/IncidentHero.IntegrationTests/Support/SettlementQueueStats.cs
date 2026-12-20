@@ -2,7 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests.Support;
 
 // Reads how many messages have been published to the settlement queue, from RabbitMQ's management
 // API. A test can't read PaymentAccepted events off the queue itself, because settlement-worker

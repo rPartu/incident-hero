@@ -1,7 +1,7 @@
 using System.Text;
 using RabbitMQ.Client;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // Publishes a malformed message directly to the settlement queue and verifies RabbitMQ's delivery
 // limit moves it to the dead-letter queue once settlement-worker's nacks exhaust the 5 retries.

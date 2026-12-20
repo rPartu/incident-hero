@@ -9,6 +9,7 @@
     <Project Path="src/SettlementWorker/SettlementWorker.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/IncidentHero.Tests/IncidentHero.Tests.csproj" />
+    <Project Path="tests/IncidentHero.IntegrationTests/IncidentHero.IntegrationTests.csproj" />
+    <Project Path="tests/ScenarioHarness.Tests/ScenarioHarness.Tests.csproj" />
   </Folder>
 </Solution>

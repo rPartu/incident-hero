@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // Posts payments and checks their logs reach Loki, the same path as the saved queries in telemetry.http.
 public sealed class TelemetryTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>

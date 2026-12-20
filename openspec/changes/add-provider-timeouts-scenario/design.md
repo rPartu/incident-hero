@@ -199,7 +199,9 @@ create the patches by committing the bug, then the fix, in a scratch worktree, a
 `git diff`.
 
 ### Tests
-The test classes that start the lab each get their own `AppHostFixture`, so each has its own
+The tests that start the lab are in `tests/IncidentHero.IntegrationTests`; `ScenarioPatchTests`
+and `TriggerCommandTests`, which need only git, are in `tests/ScenarioHarness.Tests`, so they can
+run in seconds without Docker. The test classes that start the lab each get their own `AppHostFixture`, so each has its own
 AppHost and its own provider, and one test's slow or failing provider can't reach another class's
 payments.
 - **`ProviderTimeoutsTests`**, the regression test

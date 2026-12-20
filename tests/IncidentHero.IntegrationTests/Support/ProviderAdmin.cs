@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests.Support;
 
 // Talks to the stubbed payment provider's admin API (WireMock's /__admin), the same way a scenario
 // trigger does: add a mapping that changes how POST /authorize answers, remove it again, and count

@@ -1,6 +1,6 @@
 using ScenarioHarness;
 
-namespace IncidentHero.Tests;
+namespace ScenarioHarness.Tests;
 
 // Checks every scenario's patches still apply to the current code: the defect to this commit, and
 // the reference fix on top of the defect. A change that edits code a defect patch touches fails

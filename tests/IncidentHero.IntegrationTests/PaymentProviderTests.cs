@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // Checks the stubbed payment provider does what scenario triggers rely on: it answers straight away
 // by default, and a mapping posted to WireMock's admin API slows it down or makes it fail without a

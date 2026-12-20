@@ -216,7 +216,20 @@ dotnet test
 
 - `dotnet build` fails on any compiler or analyser warning (`Directory.Build.props` turns warnings into errors).
 - `dotnet format --verify-no-changes` fails when code doesn't match `.editorconfig`; run `dotnet format` to fix it.
-- `dotnet test` starts the whole lab through the AppHost and runs the integration tests in `tests/`.
+- `dotnet test` runs both test projects in `tests/`.
+
+| Project | What it tests | Needs |
+| --- | --- | --- |
+| [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: each test class starts the AppHost | Docker; about 1.5 minutes |
+| [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness, and that every scenario's patches still apply and it has one trigger file | git; a few seconds |
+
+The services are tested only through the lab, not with unit tests: what matters here is how they
+behave together, and the lab is what the agent will investigate. To run one project, for example
+the fast one while working on the harness:
+
+```bash
+dotnet test tests/ScenarioHarness.Tests
+```
 
 ## Licence
 

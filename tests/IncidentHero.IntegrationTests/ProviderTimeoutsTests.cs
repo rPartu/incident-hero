@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // The provider-timeouts scenario's regression test, and a check that the fault leaves the evidence
 // its runbook (and later the agent) relies on. Both slow the stubbed provider down to 10 s per call,

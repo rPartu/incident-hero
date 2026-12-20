@@ -1,4 +1,4 @@
-namespace IncidentHero.Tests;
+namespace IncidentHero.IntegrationTests;
 
 // Checks payments-api asks the payment provider before recording a payment, and records and
 // publishes nothing when the provider fails. This class gets its own AppHost, because one test makes the provider fail
