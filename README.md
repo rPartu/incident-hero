@@ -164,10 +164,11 @@ sum(rate(http_client_request_duration_seconds_count{service_name="load-generator
 ## Running a scenario
 
 Each fault scenario lives in [`scenarios/<name>/`](scenarios): the defect as a patch
-(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), the trigger
-(`trigger.json`) and a runbook (`runbook.md`). The scenario harness plants the defect in a
-throwaway git worktree beside this repo, `../incident-hero-scenario`, so this checkout never
-changes.
+(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), a runbook
+(`runbook.md`) and one trigger file, whose name says how the harness sets the fault off:
+`wiremock.json` is a mapping posted to the stubbed payment provider. The scenario harness plants
+the defect in a throwaway git worktree beside this repo, `../incident-hero-scenario`, so this
+checkout never changes.
 
 | Scenario | Trigger |
 | --- | --- |

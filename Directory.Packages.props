@@ -32,6 +32,10 @@
     <!-- LedgerApi, PaymentsApi -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
 
+    <!-- ScenarioHarness -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
+
     <!-- Tests -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />

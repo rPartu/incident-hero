@@ -142,3 +142,19 @@ payment the provider had refused:
   payment reached the ledger.").
 - `PaymentAuthorisationTests` asserts a payment the provider refused publishes no PaymentAccepted
   event ("Expected only the healthy payment's PaymentAccepted event, but 2 were published.").
+
+## Harness restructured during code review
+
+The `trigger` command's `switch` on scenario names became one `ITrigger` per kind of trigger,
+registered through DI and picked by the trigger file in the scenario's folder; `trigger.json`
+became `wiremock.json`. Checked against the built harness:
+- with no arguments, `trigger ../x`, `trigger nope` and `trigger provider-timeouts` with the lab
+  down, it exits 1 with the usage line, "isn't a scenario name", "No scenario 'nope'" and "The lab
+  isn't running" respectively;
+- `apply provider-timeouts` created the worktree with the defect, and a second `apply` was refused;
+- with the lab running from the worktree, `trigger provider-timeouts` took the provider from an
+  immediate answer to 10.0 s, and triggering again left 2 mappings (the default stub and the
+  trigger's), not 3;
+- `reset` removed the worktree, and a second `reset` found nothing to remove.
+
+`TriggerCommandTests` (9 tests) cover choosing the trigger without git or the lab.

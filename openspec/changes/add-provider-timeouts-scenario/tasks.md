@@ -16,7 +16,7 @@
 ## 3. Scenario harness
 
 - [x] 3.1 Create the `src/ScenarioHarness` console project in the solution, with `apply <scenario>` and `reset`: `git worktree add --detach ../incident-hero-scenario HEAD`, then `git apply` the scenario's `defect.patch`. `apply` stops when the worktree already exists, and removes the worktree when the patch fails. Verify with a throwaway one-line patch: apply changes only the worktree, a second apply is refused, a broken patch leaves no worktree, and reset removes it
-- [x] 3.2 Add `trigger provider-timeouts`, which posts `scenarios/provider-timeouts/trigger.json` (the 10 s delay mapping, at a higher priority than the default stub) to `http://localhost:9091/__admin/mappings`, and prints that the lab must be started first when the connection is refused. Verify both outcomes against a running and a stopped lab
+- [x] 3.2 Add `trigger provider-timeouts`, which posts `scenarios/provider-timeouts/wiremock.json` (the 10 s delay mapping, at a higher priority than the default stub) to `http://localhost:9091/__admin/mappings`, and prints that the lab must be started first when the connection is refused. Verify both outcomes against a running and a stopped lab
 - [x] 3.3 Add a "Running a scenario" section to the README: apply, start the lab from the worktree, trigger, reset, and run one lab at a time. Verify the commands run as written
 
 ## 4. The provider-timeouts scenario

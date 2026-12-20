@@ -149,20 +149,35 @@ implementation is checked against it:
 
 ### Harness: a console project, `src/ScenarioHarness`
 It is a small console app in the solution, run with
-`dotnet run --project src/ScenarioHarness -- <apply|trigger|reset> [scenario]`. Each command is a
-short method:
-- **`apply`** runs `git worktree add --detach ../incident-hero-scenario HEAD`, then `git apply`
-  with the defect patch, then prints the command that starts the lab from the worktree. It stops
-  if the worktree already exists. If the patch fails, it removes the worktree before stopping.
-- **`trigger provider-timeouts`** posts the scenario's `trigger.json` (a WireMock mapping for
-  `POST /authorize` with a 10 s delay and a higher priority than the default stub) to
-  `http://localhost:9091/__admin/mappings`. A refused connection means the lab isn't running, and
-  produces the spec's message.
-- **`reset`** runs `git worktree remove --force` on the worktree.
+`dotnet run --project src/ScenarioHarness -- <apply|trigger|reset> [scenario]`. It uses the generic
+host (`Host.CreateApplicationBuilder`) for dependency injection, configuration, logging and
+`IHttpClientFactory`, the same way the lab's services do:
+- **`apply`** (`Worktree.Apply`) runs `git worktree add --detach ../incident-hero-scenario HEAD`,
+  then `git apply` with the defect patch, then prints the command that starts the lab from the
+  worktree. It stops if the worktree already exists. If the patch fails, it removes the worktree
+  before stopping.
+- **`trigger <scenario>`** (`TriggerCommand`) finds the one trigger file in the scenario's folder
+  and runs the kind of trigger that file name belongs to. For provider-timeouts that is
+  `wiremock.json`, a WireMock mapping for `POST /authorize` with a 10 s delay and a higher priority
+  than the default stub, which `WireMockTrigger` posts to `http://localhost:9091/__admin/mappings`.
+  A refused connection means the lab isn't running, and produces the spec's message.
+- **`reset`** (`Worktree.Reset`) runs `git worktree remove --force` on the worktree.
 
-Each scenario's trigger is a few lines of plain C# in the harness: a `switch` on the scenario
-name. The other two scenarios' triggers are different kinds of action (raise the load, publish a
-poison message), so sharing a data format between them would only add rules to learn.
+Triggers are kinds, not scenarios. Each kind of trigger implements `ITrigger`: the trigger file
+name it runs, and how to run it. Scenarios that trigger their fault the same way differ only in
+the file's contents, so a new scenario that reuses a kind needs only its folder, and a new kind is
+one class and one registration. Each kind is registered explicitly in `AddScenarioHarness`, and
+`TriggerCommand` takes them all as `IEnumerable<ITrigger>`:
+- DI rather than a hand-built list, because triggers have dependencies (an `HttpClient` now, a
+  RabbitMQ connection and a connection string later) that the container supplies.
+- Explicit registrations rather than assembly scanning, so the set of triggers can be read in one
+  place and nothing is picked up by accident.
+- Picked by file name, not by a key per scenario or a manifest: the scenario's folder already says
+  which kind it uses. A manifest can come later if scoring needs metadata.
+
+`TriggerCommand` refuses a scenario with no trigger file or more than one, and two triggers that
+claim the same file name. Only the WireMock kind exists so far; the RabbitMQ and SQL kinds come
+with the scenarios that need them.
 
 Alternatives:
 - **A file-based C# app (`dotnet run harness.cs`).** It needs no project file, but it sits outside
@@ -175,7 +190,7 @@ Alternatives:
 scenarios/provider-timeouts/
   defect.patch     the bug, as `git diff` output against main
   fix.patch        the reference fix, applies on top of defect.patch
-  trigger.json     the WireMock mapping the trigger posts
+  wiremock.json    the trigger: the WireMock mapping WireMockTrigger posts
   runbook.md       symptoms, where to look, root cause, fix
 ```
 The worktree sits beside the repo (`../incident-hero-scenario`), not inside it, so nested project
@@ -218,6 +233,12 @@ payments.
   2. Checks the defect patch with `git apply --check`, applies it, then checks the fix the same
      way.
   3. Removes the worktree.
+
+- **`TriggerCommandTests`**, with no AppHost: with fake triggers in a temporary scenarios folder,
+  the command runs the trigger whose file is there, and refuses no trigger file, two trigger files,
+  an unknown scenario, a scenario name that is a path, and two triggers for the same file. Then,
+  with the harness's real registrations, every scenario folder has exactly one trigger file the
+  harness can run.
 
 A test for the full "defect fails, fix passes" pair would have to build and run a second copy of
 the lab inside a test. That is done by hand in the verification task, not in CI.

@@ -8,21 +8,10 @@ namespace IncidentHero.Tests;
 // It needs only git, not the lab. Each scenario gets its own temporary worktree, removed afterwards.
 public sealed class ScenarioPatchTests
 {
-    private static readonly string RepositoryRoot = FindRepositoryRoot();
-
-    public static TheoryData<string> Scenarios()
-    {
-        var scenarios = new TheoryData<string>();
-        foreach (var folder in Directory.GetDirectories(Path.Combine(RepositoryRoot, "scenarios")).Order())
-        {
-            scenarios.Add(Path.GetFileName(folder));
-        }
-
-        return scenarios;
-    }
+    private static readonly string RepositoryRoot = ScenarioFolders.RepositoryRoot;
 
     [Theory]
-    [MemberData(nameof(Scenarios))]
+    [MemberData(nameof(ScenarioFolders.All), MemberType = typeof(ScenarioFolders))]
     public void Defect_applies_to_the_current_code_and_the_fix_applies_on_top(string scenario)
     {
         var defectPatch = Path.Combine(RepositoryRoot, "scenarios", scenario, "defect.patch");
@@ -51,13 +40,5 @@ public sealed class ScenarioPatchTests
 
         var applied = Git.Run(worktree, "apply", patch);
         Assert.True(applied.Succeeded, $"{failureMessage}. git said: {applied.Output}");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        var result = Git.Run(AppContext.BaseDirectory, "rev-parse", "--show-toplevel");
-        return result.Succeeded
-            ? result.Output
-            : throw new InvalidOperationException($"The tests must run inside the repository: {result.Output}");
     }
 }
