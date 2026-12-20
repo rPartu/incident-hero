@@ -36,6 +36,22 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
     .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
     .WaitFor(rabbitMq);
 
+// Stand-in for a third-party payment provider. The port is fixed so tools outside the lab can change
+// its behaviour through WireMock's admin API; the default stub's low priority lets those mappings win.
+// Like a real third party, it sends no telemetry.
+const int providerPort = 9091;
+const int defaultStubPriority = 100;
+var provider = builder.AddWireMock("payment-provider", providerPort)
+    .WithImageTag("2.36.0")
+    .WithApiMappingBuilder(async api =>
+    {
+        api.Given(mapping => mapping
+            .WithPriority(defaultStubPriority)
+            .WithRequest(request => request.UsingPost().WithPath("/authorize"))
+            .WithResponse(response => response.WithStatusCode(200).WithBodyAsJson(new { authorized = true })));
+        await api.BuildAndPostAsync();
+    });
+
 // Overrides the OTLP endpoint Aspire sets for each project (its own dashboard). The collector
 // listens for gRPC on 4317, so the protocol is set to match.
 // The service waits for Grafana: a service that starts exporting before the collector is up can
@@ -58,6 +74,8 @@ var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.cspr
 // service discovery resolves "https+http://ledger-api" from.
 var payments = builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
     .WithReference(ledger)
+    .WithReference(provider)
+    .WaitFor(provider)
     .WithReference(rabbitMq)
     .WaitFor(rabbitMq);
 

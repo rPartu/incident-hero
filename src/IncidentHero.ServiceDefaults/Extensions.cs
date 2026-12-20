@@ -2,7 +2,8 @@
 //
 // AddServiceDefaults
 //   - OpenTelemetry logging (formatted messages and scopes included).
-//   - OpenTelemetry metrics: ASP.NET Core, HttpClient and .NET runtime instrumentation.
+//   - OpenTelemetry metrics: ASP.NET Core, HttpClient and .NET runtime instrumentation, plus the
+//     resilience handler's Polly meter (retries, timeouts, circuit breaker changes).
 //   - OpenTelemetry tracing: spans from this app's own ActivitySource, ASP.NET Core server spans
 //     (except /health and /alive) and HttpClient client spans.
 //   - An OTLP exporter for all three, but only when OTEL_EXPORTER_OTLP_ENDPOINT is set
@@ -73,9 +74,12 @@ public static class Extensions
         builder.Services.AddOpenTelemetry()
             .WithMetrics(metrics =>
             {
+                // "Polly" is the resilience handler's meter: retries, timeouts and circuit breaker
+                // changes, counted per event (resilience.polly.strategy.events).
                 metrics.AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
-                    .AddRuntimeInstrumentation();
+                    .AddRuntimeInstrumentation()
+                    .AddMeter("Polly");
             })
             .WithTracing(tracing =>
             {

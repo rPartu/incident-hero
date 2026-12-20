@@ -68,7 +68,7 @@ Prerequisites:
 - Aspire project templates: `dotnet new install Aspire.ProjectTemplates`
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/), running, for the ledger's Postgres container
 
-Start the lab (payments-api, ledger-api, settlement-worker, the load generator, RabbitMQ, Grafana and the Aspire dashboard):
+Start the lab (payments-api, ledger-api, settlement-worker, the load generator, the stubbed payment provider, RabbitMQ, Grafana and the Aspire dashboard):
 
 ```bash
 dotnet run --project src/IncidentHero.AppHost
@@ -84,8 +84,10 @@ pane has the management UI's address, where you can see the `settlement` and
 Then send requests from [`requests.http`](requests.http) with Visual Studio, VS Code (REST Client
 extension) or Rider. It has one request per scenario, each with the expected result in its
 comment. For example, post the "Valid payment" request, then open Grafana (below) and look for
-its trace under **Explore**, **Tempo**: one trace covers payments-api, ledger-api and
-settlement-worker, including a database span for the ledger's query. payments-api publishes a `PaymentAccepted` message to the `settlement` queue right
+its trace under **Explore**, **Tempo**: one trace covers payments-api, its call to the payment
+provider, ledger-api and settlement-worker, including a database span for the ledger's query.
+payments-api asks the payment provider to authorise each payment before the ledger records it, and
+publishes a `PaymentAccepted` message to the `settlement` queue right
 after writing the ledger entry; settlement-worker consumes it and marks the entry settled. A
 message that can't be processed is redelivered until it hits the queue's delivery limit, then moves
 to the `settlement-dead-letter` queue instead of looping forever.
@@ -102,6 +104,22 @@ restart. To start a recording from a clean ledger, stop the AppHost first, then 
 ```bash
 docker volume rm incident-hero-ledgerdb-data
 ```
+
+## Payment provider
+
+The lab's third-party payment provider is a stub: a [WireMock.Net](https://github.com/WireMock-Net/WireMock.Net)
+container (`payment-provider` in the dashboard) on <http://localhost:9091>. It answers
+`POST /authorize` with success. Like a real third party it sends no telemetry, so what you see of it
+comes from payments-api's side of the calls.
+
+payments-api gives the provider a fixed budget: 1 s per attempt, 3 s in total, 2 retries 100 ms
+apart. A slow or failing provider fails the payment with a 502 within 3 s, rather than holding the
+request open.
+
+WireMock's admin API at <http://localhost:9091/__admin> changes how the provider answers while the
+lab runs. That's how scenario triggers slow it down, and how [`requests.http`](requests.http)
+switches its errors on and off. `GET /__admin/requests` lists the calls it has received. Restarting
+the lab resets it.
 
 ## Telemetry
 
@@ -143,6 +161,61 @@ To check the achieved rate, count the generator's HTTP client calls to payments-
 sum(rate(http_client_request_duration_seconds_count{service_name="load-generator",url_scheme="https"}[2m]))
 ```
 
+## Running a scenario
+
+Each fault scenario lives in [`scenarios/<name>/`](scenarios): the defect as a patch
+(`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), an answer key
+(`answer-key.md`: the symptoms, the root cause, the fix and how to grade one) and one trigger file,
+whose name says how the harness sets the fault off:
+`wiremock.json` is a mapping posted to the stubbed payment provider.
+
+The scenario harness plants the defect in a workspace beside this repo,
+`../incident-hero-workspace`, so this checkout never changes. The workspace holds only what an
+engineer on call would have: the lab's code (`src/`, the integration tests, the Grafana files and
+the build files) at the current commit, with the defect already in it, as a fresh git repository
+with a single commit. It has none of this repo's history, docs, scenarios or harness, so nothing in
+it points to the planted fault. `apply` builds from the last commit, not from uncommitted edits, and
+prints which commit it used.
+
+Investigating doesn't need the answer key: [`runbooks/`](runbooks) holds general runbooks, such as
+[a slow dependency](runbooks/slow-dependency.md), which say what to look at and which queries tell
+look-alike causes apart, without naming any scenario or its fix. They aren't in the workspace
+either: an investigator gets them separately, and later the agent gets them through a tool.
+
+| Scenario | Trigger |
+| --- | --- |
+| `provider-timeouts` | The payment provider takes 10 s per authorisation |
+
+Run the lab from one place at a time: the main lab and the scenario lab both use ports 3000
+(Grafana) and 9091 (the payment provider). So stop the main lab first, then from this repo:
+
+```bash
+dotnet run --project src/ScenarioHarness -- apply provider-timeouts
+```
+
+Start the lab from the workspace, so it runs the code with the defect:
+
+```bash
+dotnet run --project ../incident-hero-workspace/src/IncidentHero.AppHost
+```
+
+Once it's up, set the fault off from this repo, in another terminal:
+
+```bash
+dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
+```
+
+Then watch it in Grafana; the scenario's answer key says what you should see. The trigger lasts until the lab
+restarts. When you're done, stop the lab and remove the workspace, which discards anything changed
+in it:
+
+```bash
+dotnet run --project src/ScenarioHarness -- reset
+```
+
+Both labs share the ledger's Postgres volume, so payments made during a scenario stay in the
+ledger afterwards.
+
 ## Quality gates
 
 Every change must pass three checks, locally and in CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on every pull request:
@@ -155,7 +228,34 @@ dotnet test
 
 - `dotnet build` fails on any compiler or analyser warning (`Directory.Build.props` turns warnings into errors).
 - `dotnet format --verify-no-changes` fails when code doesn't match `.editorconfig`; run `dotnet format` to fix it.
-- `dotnet test` starts the whole lab through the AppHost and runs the integration tests in `tests/`.
+- `dotnet test` runs all three test projects in `tests/`. They use xUnit v3 on Microsoft.Testing.Platform
+  (set in `global.json`), so a test project is an executable and `dotnet test` takes `--project`.
+
+| Project | What it tests | Needs |
+| --- | --- | --- |
+| [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: classes that change the stubbed provider start their own, the rest share one | Docker; about 1 minute |
+| [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness; that every scenario's patches still apply and it has one trigger file; and that the workspace built for it holds no answer-key file, nothing naming a scenario, and a single commit | git; a few seconds |
+| [`Scenarios.RegressionTests`](tests/Scenarios.RegressionTests) | Each scenario's regression test: fails with its defect, passes with its fix. Tagged with the scenario's name, and kept out of the workspace the agent sees | Docker; about 1 minute |
+
+The services are tested only through the lab, not with unit tests: what matters here is how they
+behave together, and the lab is what the agent will investigate. To run one project, for example
+the fast one while working on the harness:
+
+```bash
+dotnet test --project tests/ScenarioHarness.Tests
+```
+
+Options after `--` go to xUnit, for example one class:
+
+```bash
+dotnet test --project tests/IncidentHero.IntegrationTests -- --filter-class IncidentHero.IntegrationTests.PaymentTests
+```
+
+or one scenario's regression tests:
+
+```bash
+dotnet test --project tests/Scenarios.RegressionTests -- --filter-trait "Scenario=provider-timeouts"
+```
 
 ## Licence
 

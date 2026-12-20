@@ -13,6 +13,8 @@
     <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.1" />
     <PackageVersion Include="Aspire.RabbitMQ.Client" Version="17.0.1" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.2.2" />
+    <!-- WireMock.Net.Aspire is built against Aspire 13.6; checked to build and run with Aspire 17. -->
+    <PackageVersion Include="WireMock.Net.Aspire" Version="2.36.0" />
 
     <!-- ServiceDefaults -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.10.0" />
@@ -30,10 +32,12 @@
     <!-- LedgerApi, PaymentsApi -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
 
+    <!-- Lab tooling -->
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
+
     <!-- Tests -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
-    <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
