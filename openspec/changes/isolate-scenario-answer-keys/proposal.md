@@ -46,11 +46,13 @@ scenarios, so they start in the new layout instead of being migrated later.
 - **A leak test** in `ScenarioHarness.Tests`. It builds a workspace for every scenario and fails if:
   - the workspace contains any path from `scenarios/`, `openspec/`, `runbooks/` or the regression
     tests;
+  - it mentions scenarios anywhere;
   - its git history has more than one commit;
   - any canary string appears anywhere in it.
 - **The small giveaways are removed:**
   - the trigger mapping's title no longer names the scenario;
-  - the AppHost's comment on the stubbed provider no longer mentions scenario triggers;
+  - comments in the copied code that mention scenarios are reworded, in the AppHost, two
+    integration-test files and the package list;
   - the workspace folder and its commit have neutral names that don't name the scenario.
 
 ## Capabilities
@@ -77,7 +79,8 @@ None.
   to `fix.patch` (before the first diff, where `git apply` ignores text) and to the regression
   test. `ScenarioPatchTests` keeps checking the patches.
 - New `runbooks/` folder with the first agent-facing guide.
-- `src/IncidentHero.AppHost/AppHost.cs`: one comment reworded.
+- Comments reworded so the copied code doesn't mention scenarios: `AppHost.cs`,
+  `PaymentProviderTests.cs`, `Support/ProviderAdmin.cs` and a label in `Directory.Packages.props`.
 - README: the "Running a scenario" section describes the workspace and says which files are the
   answer key. The README stays out of the workspace, because it lists the scenarios.
 - No new packages.

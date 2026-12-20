@@ -2,36 +2,49 @@
 
 ## 1. Regression tests in their own project
 
-- [ ] 1.1 Create `tests/Scenarios.RegressionTests`: an xUnit v3 executable referencing the AppHost, with the integration tests' `Support/` helpers linked as source (`LinkBase="Support"`), the same global usings and `[assembly: CaptureConsole]`, and a `.csproj` comment saying what it holds and that it is never copied into a workspace. Add it to `IncidentHero.slnx`. Verify `dotnet build` has no warnings and `dotnet test --project tests/Scenarios.RegressionTests` runs (with no tests yet)
-- [ ] 1.2 Move `ProviderTimeoutsTests` into the new project, tagged `[Trait("Scenario", "provider-timeouts")]`. Update the README's test-project table and the integration project's `.csproj` comment. Verify `dotnet test` runs it from the new project, `-- --filter-trait "Scenario=provider-timeouts"` runs only it, and `IncidentHero.IntegrationTests` no longer contains it
+- [ ] 1.1 Create `tests/Scenarios.RegressionTests` and move `ProviderTimeoutsTests` into it in the same step (under xUnit v3 a project with no tests fails `dotnet test` with exit code 8). The project:
+  - is an xUnit v3 executable referencing the AppHost;
+  - links the integration tests' `Support/` helpers as source (`LinkBase="Support"`);
+  - has the same global usings and `[assembly: CaptureConsole]`;
+  - has a `.csproj` comment saying what it holds and that it is never copied into a workspace.
+
+  Tag the test class `[Trait("Scenario", "provider-timeouts")]`. Add the project to `IncidentHero.slnx`, and update the README's test-project table and the integration project's `.csproj` comment. Verify:
+  - `dotnet build` has no warnings;
+  - `dotnet test` runs the test from the new project, and `-- --filter-trait "Scenario=provider-timeouts"` runs only it;
+  - `IncidentHero.IntegrationTests` no longer contains it.
 
 ## 2. The clean workspace
 
-- [ ] 2.1 Replace `Worktree` with `Workspace` in `src/ScenarioHarness`:
-  - `Build(scenario, folder)`: `git archive` of the allowlist (with `:(exclude)src/ScenarioHarness`) to a temporary tar, unpacked with `TarFile`; then `git apply` of `defect.patch`; then `git init`, the filtered `IncidentHero.slnx`, and one commit as `Lab <lab@localhost>`, "Import the payments lab". A failed step deletes the half-built folder.
-  - `Remove(folder)`, which clears read-only attributes before deleting.
-  - `apply` builds `../incident-hero-workspace` and prints the commit it used; `reset` removes it.
+- [ ] 2.1 Add `Workspace.Build(scenario, folder)` to `src/ScenarioHarness`:
+  1. `git -c core.autocrlf=false -c core.eol=lf archive` of the allowlist (with `:(exclude)src/ScenarioHarness`) to a temporary tar, unpacked with `TarFile`;
+  2. `git apply` of `defect.patch`;
+  3. `IncidentHero.slnx` filtered to the projects present;
+  4. `git init` and one commit as `Lab <lab@localhost>`, "Import the payments lab".
 
-  Verify by hand:
-  - `apply provider-timeouts` gives a folder with no `scenarios/`, `openspec/`, `runbooks/`, README or regression tests, one commit, and an empty `git diff`;
+  A failed step deletes the half-built folder and throws a `HarnessException` naming the scenario. Verify by building provider-timeouts into a scratch folder:
+  - it has no `scenarios/`, `openspec/`, README or harness, its files use LF line endings, it has one commit, and `git diff` is empty;
   - `dotnet build` in it has no warnings;
-  - a second `apply` is refused;
-  - a broken `defect.patch` leaves no folder;
-  - `reset` removes it.
-- [ ] 2.2 Rewrite `ScenarioPatchTests` to build each scenario's workspace into a temporary folder with `Workspace.Build`, then check that `fix.patch` applies on top, and remove the folder afterwards. Verify it passes, and fails naming the scenario when `defect.patch` is edited so it no longer applies
-- [ ] 2.3 Start the lab from the workspace and run `trigger provider-timeouts`. Update the README's "Running a scenario" section for the workspace (its path, that the lab runs from it, that it holds only what an engineer on call would have) and the design if anything differed. Verify the commands run as written and the provider slows to 10 s
+  - a broken `defect.patch` leaves no folder.
+- [ ] 2.2 Add `Workspace.Remove(folder)`, which clears read-only attributes before deleting. Switch the commands: `apply` builds `../incident-hero-workspace`, refuses if the folder exists, and prints the commit it used; `reset` removes it. Delete `Worktree`. Verify by hand that `apply`, a second `apply` (refused), and `reset` behave as described
+- [ ] 2.3 Rewrite `ScenarioPatchTests` to build each scenario's workspace into a temporary folder with `Workspace.Build`, then check that `fix.patch` applies on top, and remove the folder afterwards. Verify it passes, and fails naming the scenario when `defect.patch` is edited so it no longer applies
+- [ ] 2.4 Start the lab from the workspace and run `trigger provider-timeouts`. Update the README's "Running a scenario" section for the workspace: its path, that the lab runs from it, and that it holds only what an engineer on call would have. Correct the design if anything differed. Verify the commands run as written and the provider slows to 10 s
 
 ## 3. Answer keys, canaries and the leak test
 
 - [ ] 3.1 Rename `scenarios/provider-timeouts/runbook.md` to `answer-key.md` and add the grading steps (copy the workspace, add `tests/Scenarios.RegressionTests`, run it filtered by the scenario's trait). Add canaries (`ANSWER-KEY-CANARY <guid>`, a new GUID for each file): as an HTML comment on the answer key's first line, on a line before the first `diff --git` in `fix.patch`, and as a comment on the regression test file's first line. Update the README's description of a scenario folder. Verify `ScenarioPatchTests` still passes and the three GUIDs differ
-- [ ] 3.2 Add `WorkspaceLeakTests` to `ScenarioHarness.Tests`. For each scenario it builds the workspace into a temporary folder and fails, naming the scenario and the file, if:
-  - a file is outside the allowlist;
-  - a file outside `.git/` contains `ANSWER-KEY-CANARY` or a scenario folder's name;
+- [ ] 3.2 Remove the giveaways:
+  - drop the `Title` from `wiremock.json`;
+  - reword the comments that mention scenarios: `AppHost.cs` (two places), `PaymentProviderTests.cs`, `Support/ProviderAdmin.cs`;
+  - relabel `<!-- ScenarioHarness -->` in `Directory.Packages.props` as `<!-- Lab tooling -->`.
+
+  Verify `git grep -i scenario` finds nothing in the allowlisted paths except `src/ScenarioHarness`, and, with the lab running and triggered, `GET http://localhost:9091/__admin/mappings` names no scenario
+- [ ] 3.3 Add `WorkspaceLeakTests` to `ScenarioHarness.Tests`. For each scenario it builds the workspace into a temporary folder and fails, naming the scenario and the file, if:
+  - a file sits under a forbidden path. The test keeps its own list: `scenarios/`, `openspec/`, `runbooks/`, `README.md`, `.github/`, `src/ScenarioHarness`, `tests/ScenarioHarness.Tests`, `tests/Scenarios.RegressionTests`;
+  - a file outside `.git/` contains `ANSWER-KEY-CANARY`, a scenario folder's name, or the word "scenario" in any letter case;
   - the history isn't exactly one commit;
   - the commit's message or author names a scenario.
 
-  Verify it passes, then fails as described when `scenarios/` is added to the allowlist temporarily, and again when a canary is pasted into a comment in `src/` temporarily. Revert both
-- [ ] 3.3 Remove the giveaways: drop the `Title` from `wiremock.json`, and reword the stubbed provider's comment in `AppHost.cs` so it no longer mentions scenario triggers. Verify the leak test passes and, with the lab running and triggered, `GET http://localhost:9091/__admin/mappings` names no scenario
+  Verify it passes, then fails as described in three deliberate breaks, each reverted afterwards: `scenarios/` added to the allowlist, a canary pasted into a comment in `src/`, and a comment in `src/` mentioning a scenario
 
 ## 4. Agent-facing runbooks
 
@@ -50,4 +63,5 @@
 ## Workflow follow-up
 
 - Archive the change once it has been reviewed, syncing its scenario-harness delta into the main spec.
+- On Windows, when back at the desktop: run `apply provider-timeouts`, start the lab from the workspace, trigger, then `reset`. This checks the two Windows-only behaviours: LF line endings letting the patch apply under `core.autocrlf=true`, and deleting read-only `.git` files.
 - In the planned spec-renaming change, split `scenario-harness` (17 requirements after this change) into areas, per the config rule.

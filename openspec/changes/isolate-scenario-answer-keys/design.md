@@ -35,8 +35,9 @@ Constraints:
 
 ### The workspace is built with `git archive`, then patched, then committed once
 `apply` does four steps, all with the `git` the harness already shells out to:
-1. `git archive --format=tar --output=<temp>.tar HEAD -- <allowlist>` writes the committed files
-   under the allowlisted paths at the current commit to a tar file.
+1. `git -c core.autocrlf=false -c core.eol=lf archive --format=tar --output=<temp>.tar HEAD --
+   <allowlist>` writes the committed files under the allowlisted paths at the current commit to a
+   tar file, with LF line endings on every OS (see below).
 2. `TarFile.ExtractToDirectory` (in the base library) unpacks it into the workspace folder.
 3. `git apply <defect.patch>`, run in the workspace before it is a repository. `git apply` works
    on any directory, as a plain patch tool.
@@ -46,6 +47,12 @@ Constraints:
 
 The order matters: the defect goes in before the first commit, so the history has nothing to diff
 against.
+
+**Line endings are forced to LF.** `.gitattributes` says `* text=auto`, so `git archive` writes
+files with the machine's native line endings, which are CRLF under Git for Windows' default
+`core.autocrlf=true`. The patches are LF, so on Windows `git apply` would fail on every context
+line. Forcing LF for the archive makes the workspace identical on every OS. The .NET build doesn't
+care, and git normalises line endings again when the workspace is committed.
 
 Alternatives:
 - **Keep `git worktree add`, then delete what isn't allowed and replace `.git`.** That's a
@@ -135,9 +142,12 @@ would end up in the workspace and fail the leak test by design.
 ### The leak test
 `WorkspaceLeakTests`, in `ScenarioHarness.Tests`, runs one case per scenario folder. Each case
 builds the workspace into a temporary folder, then fails, naming the scenario and the file, if:
-- any file sits outside the allowlist, which catches `scenarios/`, `openspec/`, `runbooks/`, the
-  regression tests and the README all at once;
-- any file outside `.git/` contains `ANSWER-KEY-CANARY`, or the name of any scenario folder;
+- any file sits under a forbidden path: `scenarios/`, `openspec/`, `runbooks/`, `README.md`,
+  `.github/`, `src/ScenarioHarness`, `tests/ScenarioHarness.Tests` or
+  `tests/Scenarios.RegressionTests`. The test keeps this list itself. Checking the workspace against
+  the builder's own allowlist would be circular: a path wrongly added to the allowlist would pass;
+- any file outside `.git/` contains `ANSWER-KEY-CANARY`, the name of any scenario folder, or the
+  word "scenario" in any letter case;
 - `git rev-list --count HEAD` isn't 1, or the commit's message or author names a scenario.
 
 It builds and searches, but doesn't compile or start anything, so it takes about a second per
@@ -160,8 +170,14 @@ including the symptoms (a grader needs them), and adds the grading steps above.
 ### The giveaways
 - **The trigger mapping (`wiremock.json`)** loses its `Title`. WireMock doesn't need one, and the
   agent could otherwise see it in the provider's admin API.
-- **`AppHost.cs`:** the comment on the stubbed provider stops mentioning scenario triggers. It now
-  says the admin API lets mappings change at runtime, which is why the port is fixed.
+- **Comments that mention scenarios** in the copied paths are reworded:
+  - `AppHost.cs` (two places): the stubbed provider's admin API lets mappings change at runtime,
+    which is why the port is fixed, and the image is pinned so its behaviour can't change.
+  - `PaymentProviderTests.cs` and `Support/ProviderAdmin.cs`: they describe what the tests do to the
+    stub, without mentioning triggers.
+  - `Directory.Packages.props`: the `<!-- ScenarioHarness -->` label becomes `<!-- Lab tooling -->`.
+
+  The leak test's search for the word "scenario" keeps them out from now on.
 - **The defect's own comment** ("give the slow provider more time…") stays. A real bad change
   comes with the reasoning of whoever made it, and reading that reasoning critically is part of
   the diagnosis.
@@ -171,6 +187,9 @@ including the symptoms (a grader needs them), and adds the grading steps above.
   `bin/`, `obj/`, untracked files or uncommitted edits. A pathspec can limit it to some paths, and
   `:(exclude)path` removes one. Files marked `export-ignore` in `.gitattributes` are skipped too;
   this repo marks none.
+- **Line-ending conversion:** with `text=auto`, git stores text files with LF and converts them on
+  the way out, to `core.eol` (native by default) or to CRLF when `core.autocrlf=true`. `git archive`
+  applies the same conversion as a checkout, so the `-c` settings decide what lands in the tar.
 - **`git apply` outside a repository** acts like `patch`: it reads the diff headers and changes
   the files relative to the current directory. Inside a repository it would also check the index,
   which this flow doesn't have yet.
@@ -202,6 +221,9 @@ including the symptoms (a grader needs them), and adds the grading steps above.
   (`PaymentProviderTests`, `ProviderAdmin`) → It's the same for every scenario, so it says
   nothing about which fault is planted. A real repo also has tests for its fakes. Removing them
   would also drop the check that triggers work.
+- **[Windows behaviour can't be checked in Linux CI]** Two steps differ on Windows: the forced LF
+  line endings, and clearing read-only `.git` files before deleting. → Both are covered by a
+  hand-check on Windows (apply, start the lab, reset) listed in the tasks' workflow follow-up.
 - **[`apply` only sees committed code]** → As before with the worktree. `apply` prints the commit
   it used, so an uncommitted edit missing from the workspace is easy to spot.
 - **[`reset` deletes a folder recursively]** → It only ever deletes the one fixed path,

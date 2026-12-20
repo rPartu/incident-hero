@@ -23,7 +23,8 @@ not in a folder or file name, a commit, a code comment that refers to scenarios,
 trigger leaves in the lab.
 
 #### Scenario: Searching for the scenario's name
-- **WHEN** the workspace's file names and contents are searched for `provider-timeouts`
+- **WHEN** the workspace's file names and contents, outside `.git/`, are searched for
+  `provider-timeouts`, and for the word "scenario" in any letter case
 - **THEN** there are no matches
 
 #### Scenario: The trigger's mark on the lab
@@ -43,11 +44,16 @@ up in what the agent read or wrote, the run read the answer.
 
 ### Requirement: The test suite catches answer-key leaks
 The test suite SHALL build a workspace for every scenario without starting the lab, and SHALL fail,
-naming the scenario and the file, when a workspace contains an answer-key path, a canary, or more
-than one commit.
+naming the scenario and the file, when a workspace contains an answer-key path, a canary, a mention
+of scenarios, or more than one commit. The answer-key paths are listed independently of what the
+workspace is built from.
 
 #### Scenario: An answer-key file reaches the workspace
 - **WHEN** a change makes the workspace include a scenario's answer key
+- **THEN** the test suite fails, naming the scenario and the file
+
+#### Scenario: A comment mentions scenarios
+- **WHEN** a change adds a comment mentioning scenarios to code that the workspace includes
 - **THEN** the test suite fails, naming the scenario and the file
 
 #### Scenario: A canary reaches the workspace
