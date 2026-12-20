@@ -34,16 +34,18 @@ Constraints:
 ## Decisions
 
 ### The workspace is built with `git archive`, then patched, then committed once
-`apply` does four steps, all with the `git` the harness already shells out to:
+`apply` does five steps, all with the `git` the harness already shells out to:
 1. `git -c core.autocrlf=false -c core.eol=lf archive --format=tar --output=<temp>.tar HEAD --
    <allowlist>` writes the committed files under the allowlisted paths at the current commit to a
    tar file, with LF line endings on every OS (see below).
 2. `TarFile.ExtractToDirectory` (in the base library) unpacks it into the workspace folder.
-3. `git apply <defect.patch>`, run in the workspace before it is a repository. `git apply` works
-   on any directory, as a plain patch tool.
-4. `git init`, `git add -A`, and one commit with a fixed neutral identity and message
+3. `git init`, so the workspace is a repository of its own before anything is patched.
+4. `git apply <defect.patch>`. Without `--index`, `git apply` changes only the files, like a plain
+   patch tool. Run outside a repository, it would treat any repository the folder happens to sit
+   in (a parent folder under git) as its own, and silently skip paths outside the folder.
+5. `git add -A`, and one commit with a fixed neutral identity and message
    (`Lab <lab@localhost>`, "Import the payments lab"). The commit is made with `-c user.name/email`
-   so it doesn't depend on the machine's git config.
+   and `-c commit.gpgsign=false`, so it doesn't depend on, or reveal, the machine's git config.
 
 The order matters: the defect goes in before the first commit, so the history has nothing to diff
 against.
@@ -192,9 +194,10 @@ including the symptoms (a grader needs them), and adds the grading steps above.
 - **Line-ending conversion:** with `text=auto`, git stores text files with LF and converts them on
   the way out, to `core.eol` (native by default) or to CRLF when `core.autocrlf=true`. `git archive`
   applies the same conversion as a checkout, so the `-c` settings decide what lands in the tar.
-- **`git apply` outside a repository** acts like `patch`: it reads the diff headers and changes
-  the files relative to the current directory. Inside a repository it would also check the index,
-  which this flow doesn't have yet.
+- **`git apply` without `--index`** acts like `patch`: it reads the diff headers and changes the
+  files relative to the repository's top folder, without touching the index. Run from a
+  subfolder of a repository, it ignores paths outside that subfolder, which is why the workspace
+  is made a repository first.
 - **A commit's identity** comes from `user.name` and `user.email`, set with `-c` for just that
   command. Without them, `git commit` fails on a machine with no global git config, such as a CI
   runner.

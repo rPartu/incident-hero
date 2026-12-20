@@ -143,7 +143,7 @@ dotnet run --project src/ScenarioHarness -- apply provider-timeouts
 ```
 
 ```bash
-dotnet run --project ../incident-hero-scenario/src/IncidentHero.AppHost
+dotnet run --project ../incident-hero-workspace/src/IncidentHero.AppHost
 ```
 
 Give the lab 2-3 minutes of baseline, then in another terminal:
@@ -156,7 +156,7 @@ The trigger lasts until the lab restarts. To see the fix, stop the lab, apply `f
 worktree, start the lab and trigger again:
 
 ```bash
-git -C ../incident-hero-scenario apply "$PWD/scenarios/provider-timeouts/fix.patch"
+git -C ../incident-hero-workspace apply "$PWD/scenarios/provider-timeouts/fix.patch"
 ```
 
 When done, stop the lab and run `dotnet run --project src/ScenarioHarness -- reset`.

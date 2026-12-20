@@ -15,19 +15,19 @@
 
 ## 2. The clean workspace
 
-- [ ] 2.1 Add `Workspace.Build(scenario, folder)` to `src/ScenarioHarness`:
+- [x] 2.1 Add `Workspace.Build(scenario, folder)` to `src/ScenarioHarness`:
   1. `git -c core.autocrlf=false -c core.eol=lf archive` of the allowlist (with `:(exclude)src/ScenarioHarness`) to a temporary tar, unpacked with `TarFile`;
-  2. `git apply` of `defect.patch`;
+  2. `git init`, then `git apply` of `defect.patch` (init first: see the design's step list);
   3. `IncidentHero.slnx` filtered to the projects present;
-  4. `git init` and one commit as `Lab <lab@localhost>`, "Import the payments lab".
+  4. one commit as `Lab <lab@localhost>`, "Import the payments lab".
 
   A failed step deletes the half-built folder and throws a `HarnessException` naming the scenario. Verify by building provider-timeouts into a scratch folder:
   - it has no `scenarios/`, `openspec/`, README or harness, its files use LF line endings, it has one commit, and `git diff` is empty;
   - `dotnet build` in it has no warnings;
   - a broken `defect.patch` leaves no folder.
-- [ ] 2.2 Add `Workspace.Remove(folder)`, which clears read-only attributes before deleting. Switch the commands: `apply` builds `../incident-hero-workspace`, refuses if the folder exists, and prints the commit it used; `reset` removes it. Delete `Worktree`. Verify by hand that `apply`, a second `apply` (refused), and `reset` behave as described
-- [ ] 2.3 Rewrite `ScenarioPatchTests` to build each scenario's workspace into a temporary folder with `Workspace.Build`, then check that `fix.patch` applies on top, and remove the folder afterwards. Verify it passes, and fails naming the scenario when `defect.patch` is edited so it no longer applies
-- [ ] 2.4 Start the lab from the workspace and run `trigger provider-timeouts`. Update the README's "Running a scenario" section for the workspace: its path, that the lab runs from it, and that it holds only what an engineer on call would have. Correct the design if anything differed. Verify the commands run as written and the provider slows to 10 s
+- [x] 2.2 Add `Workspace.Remove(folder)`, which clears read-only attributes before deleting. Switch the commands: `apply` builds `../incident-hero-workspace`, refuses if the folder exists, and prints the commit it used; `reset` removes it. Delete `Worktree`. Verify by hand that `apply`, a second `apply` (refused), and `reset` behave as described
+- [x] 2.3 Rewrite `ScenarioPatchTests` to build each scenario's workspace into a temporary folder with `Workspace.Build`, then check that `fix.patch` applies on top, and remove the folder afterwards. Verify it passes, and fails naming the scenario when `defect.patch` is edited so it no longer applies
+- [x] 2.4 Start the lab from the workspace and run `trigger provider-timeouts`. Update the README's "Running a scenario" section for the workspace: its path, that the lab runs from it, and that it holds only what an engineer on call would have. Correct the design if anything differed. Verify the commands run as written and the provider slows to 10 s
 
 ## 3. Answer keys, canaries and the leak test
 

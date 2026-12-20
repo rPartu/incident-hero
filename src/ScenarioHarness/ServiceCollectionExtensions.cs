@@ -10,7 +10,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddScenarioHarness(this IServiceCollection services, string repoRoot)
     {
         services.AddSingleton(new HarnessPaths(repoRoot));
-        services.AddSingleton<Worktree>();
+        services.AddSingleton<Workspace>();
         services.AddSingleton<TriggerCommand>();
 
         // Each kind of trigger is registered here, once, as an ITrigger; TriggerCommand gets them all.

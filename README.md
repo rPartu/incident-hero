@@ -166,9 +166,15 @@ sum(rate(http_client_request_duration_seconds_count{service_name="load-generator
 Each fault scenario lives in [`scenarios/<name>/`](scenarios): the defect as a patch
 (`defect.patch`), the reference fix (`fix.patch`, applied on top of the defect), a runbook
 (`runbook.md`) and one trigger file, whose name says how the harness sets the fault off:
-`wiremock.json` is a mapping posted to the stubbed payment provider. The scenario harness plants
-the defect in a throwaway git worktree beside this repo, `../incident-hero-scenario`, so this
-checkout never changes.
+`wiremock.json` is a mapping posted to the stubbed payment provider.
+
+The scenario harness plants the defect in a workspace beside this repo,
+`../incident-hero-workspace`, so this checkout never changes. The workspace holds only what an
+engineer on call would have: the lab's code (`src/`, the integration tests, the Grafana files and
+the build files) at the current commit, with the defect already in it, as a fresh git repository
+with a single commit. It has none of this repo's history, docs, scenarios or harness, so nothing in
+it points to the planted fault. `apply` builds from the last commit, not from uncommitted edits, and
+prints which commit it used.
 
 | Scenario | Trigger |
 | --- | --- |
@@ -181,10 +187,10 @@ Run the lab from one place at a time: the main lab and the scenario lab both use
 dotnet run --project src/ScenarioHarness -- apply provider-timeouts
 ```
 
-Start the lab from the worktree:
+Start the lab from the workspace, so it runs the code with the defect:
 
 ```bash
-dotnet run --project ../incident-hero-scenario/src/IncidentHero.AppHost
+dotnet run --project ../incident-hero-workspace/src/IncidentHero.AppHost
 ```
 
 Once it's up, set the fault off from this repo, in another terminal:
@@ -194,7 +200,7 @@ dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
 ```
 
 Then watch it in Grafana, and follow the scenario's runbook. The trigger lasts until the lab
-restarts. When you're done, stop the lab and remove the worktree, which discards anything changed
+restarts. When you're done, stop the lab and remove the workspace, which discards anything changed
 in it:
 
 ```bash

@@ -1,12 +1,13 @@
 // Plants a scenario's fault in a throwaway copy of the lab, sets it off, and cleans up:
 //
-//   dotnet run --project src/ScenarioHarness -- apply <scenario>   defect into a new worktree
+//   dotnet run --project src/ScenarioHarness -- apply <scenario>   build a workspace with the defect
 //   dotnet run --project src/ScenarioHarness -- trigger <scenario> set the fault off in the running lab
-//   dotnet run --project src/ScenarioHarness -- reset              remove the worktree
+//   dotnet run --project src/ScenarioHarness -- reset              remove the workspace
 //
 // Each scenario lives in scenarios/<name>/: defect.patch, fix.patch, runbook.md and one trigger
-// file, whose name says which kind of trigger sets it off (see Triggers/). The worktree sits beside
-// the repo, at ../incident-hero-scenario, so the main checkout never changes.
+// file, whose name says which kind of trigger sets it off (see Triggers/). The workspace sits beside
+// the repo, at ../incident-hero-workspace, and holds only the lab's code with the defect committed
+// in (see Workspace.cs), so the main checkout never changes.
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -30,13 +31,13 @@ try
     switch (args)
     {
         case ["apply", var scenario]:
-            host.Services.GetRequiredService<Worktree>().Apply(scenario);
+            host.Services.GetRequiredService<Workspace>().Apply(scenario);
             return 0;
         case ["trigger", var scenario]:
             await host.Services.GetRequiredService<TriggerCommand>().RunAsync(scenario, CancellationToken.None);
             return 0;
         case ["reset"]:
-            host.Services.GetRequiredService<Worktree>().Reset();
+            host.Services.GetRequiredService<Workspace>().Reset();
             return 0;
         default:
             return Fail("Usage: apply <scenario> | trigger <scenario> | reset");
