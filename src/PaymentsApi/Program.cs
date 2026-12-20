@@ -26,14 +26,10 @@ builder.Services.AddHttpLogging(o =>
 // address the AppHost injects for ledger-api, preferring https.
 builder.Services.AddHttpClient<LedgerClient>(client => client.BaseAddress = new Uri("https+http://ledger-api"));
 
-// The payment provider is a third party that can be slow, so it gets its own time budget: a
-// payment fails within 3 s rather than holding the request open, and makes at most 3 calls, so
-// retries can't pile up on a struggling provider. The 100 ms retry delay is what lets all 3 attempts
-// fit in the budget; the default backoff (about 2 s) would leave room for only one.
-// ServiceDefaults gives every client a standard resilience handler that reads one shared set of
-// options, so this client removes it and adds its own. Adding a second one instead would stack two
-// pipelines and multiply the retries. RemoveAllResilienceHandlers is marked experimental.
-#pragma warning disable EXTEXP0001
+// ServiceDefaults gives every client a resilience handler with shared options, so this client
+// removes it before adding its own; otherwise the two pipelines stack and their retries multiply.
+// The 100 ms retry delay lets all 3 attempts fit in the 3 s budget.
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
 builder.Services.AddHttpClient<ProviderClient>(client => client.BaseAddress = new Uri("https+http://payment-provider"))
     .RemoveAllResilienceHandlers()
     .AddStandardResilienceHandler(options =>
