@@ -229,7 +229,7 @@ dotnet test
 | Project | What it tests | Needs |
 | --- | --- | --- |
 | [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: classes that change the stubbed provider start their own, the rest share one | Docker; about 1 minute |
-| [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness, and that every scenario's patches still apply and it has one trigger file | git; a few seconds |
+| [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness; that every scenario's patches still apply and it has one trigger file; and that the workspace built for it holds no answer-key file, nothing naming a scenario, and a single commit | git; a few seconds |
 | [`Scenarios.RegressionTests`](tests/Scenarios.RegressionTests) | Each scenario's regression test: fails with its defect, passes with its fix. Tagged with the scenario's name, and kept out of the workspace the agent sees | Docker; about 1 minute |
 
 The services are tested only through the lab, not with unit tests: what matters here is how they

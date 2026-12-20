@@ -38,7 +38,7 @@
   - relabel `<!-- ScenarioHarness -->` in `Directory.Packages.props` as `<!-- Lab tooling -->`.
 
   Verify `git grep -i scenario` finds nothing in the allowlisted paths except `src/ScenarioHarness`, and, with the lab running and triggered, `GET http://localhost:9091/__admin/mappings` names no scenario
-- [ ] 3.3 Add `WorkspaceLeakTests` to `ScenarioHarness.Tests`. For each scenario it builds the workspace into a temporary folder and fails, naming the scenario and the file, if:
+- [x] 3.3 Add `WorkspaceLeakTests` to `ScenarioHarness.Tests`. For each scenario it builds the workspace into a temporary folder and fails, naming the scenario and the file, if:
   - a file sits under a forbidden path. The test keeps its own list: `scenarios/`, `openspec/`, `runbooks/`, `README.md`, `.github/`, `src/ScenarioHarness`, `tests/ScenarioHarness.Tests`, `tests/Scenarios.RegressionTests`;
   - a file outside `.git/` contains `ANSWER-KEY-CANARY`, a scenario folder's name, or the word "scenario" in any letter case;
   - the history isn't exactly one commit;
