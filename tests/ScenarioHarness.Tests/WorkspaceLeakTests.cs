@@ -5,7 +5,7 @@ namespace ScenarioHarness.Tests;
 // Checks the workspace an investigator gets gives no answer away: no answer-key files, nothing that
 // names a scenario, and no history that shows the defect. Each scenario's workspace is built the
 // same way `apply` does, from the last commit (so uncommitted edits aren't checked), in a temporary
-// folder removed afterwards.
+// folder removed afterwards. It also checks the runbooks in runbooks/, which an investigator reads.
 public sealed class WorkspaceLeakTests
 {
     private static readonly HarnessPaths Paths = new(ScenarioFolders.RepositoryRoot);
@@ -73,6 +73,24 @@ public sealed class WorkspaceLeakTests
         });
 
         Assert.True(leaks.Count == 0, $"The workspace for '{scenario}' gives the scenario away:\n{string.Join("\n", leaks)}");
+    }
+
+    // The runbooks in runbooks/ are for the investigator, so they must give no scenario's answer
+    // away either. They may say "scenario" in passing, but not name one or quote an answer key.
+    [Fact]
+    public void Runbooks_name_no_scenario_and_hold_no_canary()
+    {
+        var runbooks = Path.Combine(Paths.RepoRoot, "runbooks");
+        string[] giveaways = ["ANSWER-KEY-CANARY", .. ScenarioFolders.All().Select(row => (string)row.Data)];
+        var leaks =
+            from file in Directory.EnumerateFiles(runbooks, "*", SearchOption.AllDirectories).Order()
+            let text = File.ReadAllText(file)
+            from word in giveaways
+            where text.Contains(word, StringComparison.OrdinalIgnoreCase)
+            select $"{Path.GetRelativePath(Paths.RepoRoot, file)} contains '{word}'";
+        var found = leaks.ToList();
+
+        Assert.True(found.Count == 0, $"The runbooks give a scenario away:\n{string.Join("\n", found)}");
     }
 
     // The canary prefix that marks every answer-key file, the word "scenario", and every scenario's

@@ -48,7 +48,7 @@
 
 ## 4. Agent-facing runbooks
 
-- [ ] 4.1 Write `runbooks/slow-dependency.md` from the answer key's symptoms and where-to-look sections: the dashboard symptoms, and the PromQL, LogQL and TraceQL for retries, timeouts, breaker state and calls in flight, with the service and port as parameters. Include how to tell a slow dependency from one that is down or from a slow database. Name no scenario and give no resilience setting or fix. Extend the leak test to fail if any file in `runbooks/` contains a canary or a scenario folder's name, and mention `runbooks/` in the README. Verify the leak test passes, and every query returns the symptoms with provider-timeouts triggered in a lab started from the workspace
+- [x] 4.1 Write `runbooks/slow-dependency.md` from the answer key's symptoms and where-to-look sections: the dashboard symptoms, and the PromQL, LogQL and TraceQL for retries, timeouts, breaker state and calls in flight, with the service and port as parameters. Include how to tell a slow dependency from one that is down or from a slow database. Name no scenario and give no resilience setting or fix. Extend the leak test to fail if any file in `runbooks/` contains a canary or a scenario folder's name, and mention `runbooks/` in the README. Verify the leak test passes, and every query returns the symptoms with provider-timeouts triggered in a lab started from the workspace
 
 ## 5. Verification
 
