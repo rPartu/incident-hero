@@ -8,8 +8,8 @@ repairs it; if the client never retries, the lab's own records and the provider'
 nothing notices. This gap was found in the review of PR 11, and the chosen fix was this one:
 record the intent first, then reconcile.
 
-It should be fixed in the baseline, not left in place. The scenario-harness spec requires that
-`main` has no planted defects, and none of the planned scenarios needs this gap. A diagnosis is
+It should be fixed in the baseline, not left in place. Defects belong in scenario patches, so
+`main` should have none, and none of the planned scenarios needs this gap. A diagnosis is
 only trustworthy if the lab it runs on is healthy apart from the fault under test.
 
 ## What Changes
@@ -57,15 +57,12 @@ only trustworthy if the lab it runs on is healthy apart from the fault under tes
 None.
 
 ### Modified Capabilities
-- `ledger`: entries have a status; the balance counts only completed entries; entries move only
+- `ledger-api`: entries have a status; the balance counts only completed entries; entries move only
   along the allowed status changes, and can be listed by status and age.
-- `payments`: a payment is recorded as pending before authorisation and completed after it;
+- `payments-api`: a payment is recorded as pending before authorisation and completed after it;
   pending entries left by a failure are voided at the provider and in the ledger; a retry of a
   voided payment is refused; the ledger-failure requirement says what happens to the pending entry.
-- `scenario-harness`: the stubbed provider also accepts a void by Idempotency-Key.
-
-If PR 14 (the spec renames) merges first, these become `ledger-api`, `payments-api` and
-`scenario-harness/payment-provider`.
+- `scenario-harness/payment-provider`: the stubbed provider also accepts a void by Idempotency-Key.
 
 ## Impact
 - **ledger-api:** a `Status` column on `entries` with an EF Core migration (existing rows become
@@ -79,7 +76,7 @@ If PR 14 (the spec renames) merges first, these become `ledger-api`, `payments-a
   published only for completed entries, so a voided payment is never settled.
 - **Scenarios:** the provider-timeouts and missing-index patches touch the files this change
   edits, so they are re-generated if they stop applying; `ScenarioPatchTests` catches that. The
-  missing-index scenario (PR 12) adds an index to `entries`, so this change lands after it.
+  missing-index scenario's index on `entries` stays as it is.
 - **Tests:** integration tests for each step of the flow and for the reconciler, including a
   ledger that fails only on the complete call, a void that fails once, and a retry racing the
   reconciler. Existing payment tests keep passing unchanged.
