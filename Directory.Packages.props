@@ -2,7 +2,17 @@
   <!-- Central package management: every package version in the solution lives here. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- A version listed here also applies when the package only comes in through another package,
+         which is how a vulnerable transitive dependency gets moved to a fixed version. -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Transitive pins: not referenced by any project, only raised past a vulnerable version.
+         YamlDotNet comes in through the Aspire hosting packages, which ask for 18.1.0
+         (GHSA-r5w3-c3gf-w53h). Remove the pin once Aspire depends on 18.1.1 or later. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Aspire -->
@@ -38,6 +48,8 @@
 
     <!-- Tests -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <!-- The version LedgerApi already gets through Npgsql.EntityFrameworkCore.PostgreSQL. -->
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

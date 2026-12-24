@@ -7,7 +7,7 @@ namespace ScenarioHarness;
 // the current commit, with a scenario's defect already in it. It has one commit, so there is no
 // history or diff that shows the defect, and none of the repo's scenario material (patches, answer
 // keys, regression tests, this harness, the docs).
-public sealed class Workspace(HarnessPaths paths)
+public sealed class Workspace(HarnessPaths paths, LabSettings lab)
 {
     // The repo paths copied into a workspace. Anything not listed stays out, so a new top-level
     // folder is kept out until someone adds it here. All of src/ is in, apart from this harness,
@@ -44,17 +44,56 @@ public sealed class Workspace(HarnessPaths paths)
             """);
     }
 
-    // The reset command: deletes the workspace, discarding anything changed in it.
+    // The reset command: deletes the workspace, discarding anything changed in it, and the lab's
+    // ledger data. A lab started from the workspace uses the same Docker volume as the main lab, so
+    // without this the main lab would start on the scenario's schema and data. Docker won't remove a
+    // volume while any container, even a stopped one, refers to it, so reset checks for one first
+    // and changes nothing if it finds one.
     public void Reset()
     {
-        if (!Directory.Exists(paths.Workspace))
+        var containers = Docker.ContainersUsing(lab.LedgerVolume, includeStopped: true);
+        if (containers is [_, ..])
+        {
+            throw new HarnessException($"""
+                The lab's ledger data (Docker volume {lab.LedgerVolume}) is in use by: {string.Join(", ", containers)}.
+                Stop the lab first. If no lab is running, an AppHost that was killed left the container behind; `docker rm <name>` removes it.
+                Nothing was removed.
+                """);
+        }
+
+        if (Directory.Exists(paths.Workspace))
+        {
+            Remove(paths.Workspace);
+            Console.WriteLine($"Removed {paths.Workspace}.");
+        }
+        else
         {
             Console.WriteLine("No workspace to remove.");
+        }
+
+        if (containers is null)
+        {
+            Console.WriteLine($"""
+                Docker can't be reached, so the lab's ledger data wasn't checked. Once Docker is running, remove it with:
+                  docker volume rm {lab.LedgerVolume}
+                """);
             return;
         }
 
-        Remove(paths.Workspace);
-        Console.WriteLine($"Removed {paths.Workspace}.");
+        var removal = Docker.Run(["volume", "rm", lab.LedgerVolume]);
+        if (removal.Succeeded)
+        {
+            Console.WriteLine($"Removed the lab's ledger data (Docker volume {lab.LedgerVolume}).");
+        }
+        else if (removal.Error.Contains("no such volume", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.WriteLine("No ledger data to remove.");
+        }
+        else
+        {
+            throw new HarnessException(
+                $"Removed the workspace, but not the lab's ledger data (Docker volume {lab.LedgerVolume}): {removal.Message}");
+        }
     }
 
     // Builds the workspace for a scenario into a folder that must not exist yet, and returns the
@@ -160,6 +199,6 @@ public sealed class Workspace(HarnessPaths paths)
     private static string RunGit(string workingDirectory, string failure, params string[] arguments)
     {
         var result = Git.Run(workingDirectory, arguments);
-        return result.Succeeded ? result.Output : throw new HarnessException($"{failure}: {result.Output}");
+        return result.Succeeded ? result.Output : throw new HarnessException($"{failure}: {result.Message}");
     }
 }
