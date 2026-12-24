@@ -104,7 +104,7 @@ public sealed class WorkspaceLeakTests
         var workspace = Path.Combine(Path.GetTempPath(), $"incident-hero-leak-check-{Guid.NewGuid():N}");
         try
         {
-            new Workspace(Paths).Build(scenario, workspace);
+            new Workspace(Paths, ScenarioFolders.UnusedLab).Build(scenario, workspace);
             return check(workspace).ToList();
         }
         finally

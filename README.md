@@ -205,16 +205,18 @@ Once it's up, set the fault off from this repo, in another terminal:
 dotnet run --project src/ScenarioHarness -- trigger provider-timeouts
 ```
 
-Then watch it in Grafana; the scenario's answer key says what you should see. The trigger lasts until the lab
-restarts. When you're done, stop the lab and remove the workspace, which discards anything changed
-in it:
+Then watch it in Grafana; the scenario's answer key says what you should see. A trigger that changes
+the payment provider lasts until the lab restarts; one that changes the ledger database lasts until
+reset. When you're done, stop the lab and reset:
 
 ```bash
 dotnet run --project src/ScenarioHarness -- reset
 ```
 
-Both labs share the ledger's Postgres volume, so payments made during a scenario stay in the
-ledger afterwards.
+Reset removes the workspace, discarding anything changed in it, and the ledger's Postgres volume.
+Both labs share that volume, so a scenario can leave a changed schema and its own data in it; the
+next lab start creates the ledger database from scratch. Reset refuses, changing nothing, while a
+container still uses the volume.
 
 ## Quality gates
 

@@ -21,7 +21,7 @@
 
 ## 3. Harness: reset wipes the ledger data
 
-- [ ] 3.1 Extend `Workspace.Reset` as decision 4 describes:
+- [x] 3.1 Extend `Workspace.Reset` as decision 4 describes:
   1. If `docker ps -a --filter volume=...` lists any container, refuse and change nothing. The message names the container(s), says to stop the lab, and says `docker rm <name>` releases a container left behind by a killed AppHost.
   2. Otherwise remove the workspace, then run `docker volume rm`, treating "no such volume" as success.
   3. If Docker can't be reached, remove the workspace and warn that the ledger data was not checked.

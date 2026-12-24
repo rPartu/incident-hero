@@ -22,7 +22,7 @@ public sealed class ScenarioPatchTests
         try
         {
             // Build applies the defect, and fails naming the scenario if it no longer applies.
-            new Workspace(Paths).Build(scenario, workspace);
+            new Workspace(Paths, ScenarioFolders.UnusedLab).Build(scenario, workspace);
 
             var check = Git.Run(workspace, "apply", "--check", fixPatch);
             Assert.True(check.Succeeded,
