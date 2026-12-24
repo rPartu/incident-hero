@@ -29,7 +29,8 @@ Everything works on a small table, and requests slow down as the table grows.
     the defect can also cause double bookings.
 - **A new trigger kind in the harness:** the trigger runs a SQL file against the lab's Postgres
   container (`seed.sql`, through `docker exec` and `psql`). It is a new `ITrigger` next to the
-  WireMock one. The lab's Postgres trusts local socket connections, so no password is needed.
+  WireMock one. `psql` takes the password from the container's own environment, where Aspire put it, so the
+  harness never handles it.
 - **Reset also wipes the lab's ledger data.** The scenario lab migrates and seeds the same named
   volume as the normal lab, so after a scenario the volume would keep the dropped index, a
   migration `main` does not know about, and millions of seeded rows. `reset` removes that volume

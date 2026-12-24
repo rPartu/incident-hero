@@ -94,12 +94,14 @@ A new `PostgresTrigger : ITrigger` with `FileName => "seed.sql"`. It runs:
 1. `docker ps --filter volume=<ledger volume> --format {{.Names}}` to find the dev lab's
    Postgres container. Aspire gives containers random suffixes, but only the dev lab mounts
    that named volume. Test labs use anonymous volumes and are never picked by mistake.
-2. `docker exec -i <container> psql -U postgres -d ledgerdb -v ON_ERROR_STOP=1 -q`, with the SQL
-   file on standard input.
+2. `docker exec -i <container> sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -X -q -v
+   ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d ledgerdb'`, with the SQL file on standard input.
 
-The official Postgres image trusts connections over the local Unix socket, so no password is
-needed. That matters because Aspire generates the password and keeps it in the AppHost's user
-secrets. If no container matches, the trigger stops with the same "start the lab first" message
+Aspire sets up Postgres to ask for a password on local socket connections too, so `psql` needs
+one. Aspire generates it, keeps it in the AppHost's user secrets, and passes it to the container
+as `POSTGRES_PASSWORD`. The shell inside the container expands that variable, so the password
+never reaches the harness or its output. (The first version of the plan assumed the image
+trusts local connections; checking against the running lab showed it doesn't.) If no container matches, the trigger stops with the same "start the lab first" message
 as the WireMock trigger. If `psql` exits non-zero, the trigger stops with `psql`'s error output.
 
 `seed.sql` inserts about 3 million rows with `generate_series`, then runs `ANALYZE entries`.
@@ -213,10 +215,12 @@ It names no scenario, index or fix, and the leak test checks it like the other r
   both see "no". Only a unique index makes the second `INSERT` fail (SQLSTATE 23505), which EF
   turns into `DbUpdateException`. `GetOrAdd`'s catch depends on that error, so without the index
   the race silently records twice.
-- **`docker exec` and local trust.** `docker exec` runs a process inside a running container.
-  The Postgres image's `pg_hba.conf` lets local-socket connections in without a password
-  (`trust`), while TCP connections need the password. `-i` connects the harness's standard input
-  to `psql`.
+- **`docker exec` and the container's environment.** `docker exec` runs a process inside a
+  running container, and `-i` connects the harness's standard input to it. The Postgres image
+  sets up authentication on first start from `POSTGRES_HOST_AUTH_METHOD` and
+  `POSTGRES_INITDB_ARGS`, which Aspire sets to require a password on every connection, local
+  ones included. `docker exec` processes inherit the container's environment, so a shell started
+  there can hand `$POSTGRES_PASSWORD` to `psql` through `PGPASSWORD`, which libpq reads.
 - **Named volumes and Aspire.** `WithDataVolume("name")` mounts a Docker named volume, which
   outlives the container. Aspire's orchestrator (DCP) creates the containers when the AppHost
   starts and removes them when it stops. Docker refuses to remove a volume while any container,

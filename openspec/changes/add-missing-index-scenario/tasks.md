@@ -11,9 +11,9 @@
 - [x] 2.1 Extract `Git.Run`'s process code into `ExternalCommand.Run(program, workingDirectory, arguments, standardInput?)`, which still reads stderr alongside stdout and writes the optional input to stdin. `Git.Run` keeps its signature and calls it. Add `LabSettings(string LedgerVolume)` with `LabSettings.Default` (`incident-hero-ledgerdb-data`, with a comment pointing at `AppHost.cs`). Register it in `AddScenarioHarness`, with an optional parameter so tests can pass their own. Add a test in `ScenarioHarness.Tests` that reads `src/IncidentHero.AppHost/AppHost.cs` and fails if it doesn't contain `WithDataVolume("<LabSettings.Default.LedgerVolume>")`. Verify:
   - every existing `ScenarioHarness.Tests` test passes;
   - the new test fails when the default name is changed, and passes again once it's reverted.
-- [ ] 2.2 Add `PostgresTrigger : ITrigger` (`FileName => "seed.sql"`) as decision 3 describes:
+- [x] 2.2 Add `PostgresTrigger : ITrigger` (`FileName => "seed.sql"`) as decision 3 describes:
   1. find the container with `docker ps --filter volume=<LabSettings.LedgerVolume>`;
-  2. pipe the file to `docker exec -i <container> psql -U postgres -d ledgerdb -v ON_ERROR_STOP=1 -q`.
+  2. pipe the file to `docker exec -i <container> sh -c '...psql...'`, with `psql` taking the password from the container's `POSTGRES_PASSWORD` (Aspire requires one on local connections too).
 
   It stops with "start the lab first" when no container matches, lists the containers when more than one does, includes `psql`'s error output when `psql` fails, and reports what it ran. Register it in `AddScenarioHarness`. Add a test that triggers with a random volume name and gets the "start the lab first" message, so the test never reaches a dev lab running on the same machine. Verify:
   - `ScenarioHarness.Tests` passes;

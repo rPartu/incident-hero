@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
         // Each kind of trigger is registered here, once, as an ITrigger; TriggerCommand gets them all.
         services.AddHttpClient(WireMockTrigger.HttpClientName, client => client.BaseAddress = WireMockTrigger.AdminAddress);
         services.AddSingleton<ITrigger, WireMockTrigger>();
+        services.AddSingleton<ITrigger, PostgresTrigger>();
 
         return services;
     }

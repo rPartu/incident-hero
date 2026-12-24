@@ -3,8 +3,9 @@
 ## ADDED Requirements
 
 ### Requirement: A trigger can seed the lab's database
-A scenario's trigger SHALL be able to run SQL against the running lab's ledger database, with no
-password and no change to any service's code or configuration.
+A scenario's trigger SHALL be able to run SQL against the running lab's ledger database without
+the person running it supplying a password, and with no change to any service's code or
+configuration.
 
 #### Scenario: Trigger missing-index
 - **WHEN** the lab is running from the scenario workspace and the harness triggers missing-index
