@@ -1,4 +1,4 @@
-# settlement Specification
+# settlement-worker Specification
 
 ## Purpose
 

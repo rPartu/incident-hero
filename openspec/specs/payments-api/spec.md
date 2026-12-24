@@ -1,4 +1,4 @@
-# payments Specification
+# payments-api Specification
 
 ## Purpose
 

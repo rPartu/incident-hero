@@ -1,4 +1,4 @@
-# quality-gates Specification
+# infrastructure/quality-gates Specification
 
 ## Purpose
 

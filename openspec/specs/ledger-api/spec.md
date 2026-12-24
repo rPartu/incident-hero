@@ -1,4 +1,4 @@
-# ledger Specification
+# ledger-api Specification
 
 ## Purpose
 
