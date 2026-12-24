@@ -123,5 +123,5 @@ each entry it voids and each void that fails, with the entry ID and idempotency 
 
 #### Scenario: An orphan is voided
 - **WHEN** an entry is left `Pending` and the reconciler voids it
-- **THEN** the pending-entries metric rises above zero and then falls back to zero
+- **THEN** the unfinished-entries metric rises above zero and then falls back to zero
 - **AND** payments-api has logged the void with the entry ID

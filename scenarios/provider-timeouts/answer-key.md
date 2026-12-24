@@ -133,8 +133,13 @@ provider does.
 
 ## Look-alikes ruled out
 
-- **The ledger:** ledger-api p95 stays at about 5 ms. payments-api only calls it after the provider
-  has authorised a payment, so it sees less traffic, not slower traffic.
+- **The ledger:** ledger-api p95 stays at about 5 ms. payments-api records a pending entry before
+  asking the provider, and completes it only once the provider has authorised it, so ledger-api
+  sees less traffic, not slower traffic.
+- **The reconciler:** every payment that fails at the provider leaves a pending entry. About 90 s
+  later payments-api starts logging `Entry ... voided` for each of them, and the
+  `payments_reconciliation_unfinished_entries` gauge climbs. That is the clean-up after the
+  failures, not their cause: the voids follow the provider's timeouts, never precede them.
 - **Settlement and the queue:** `settlement` and `settlement-dead-letter` stay at 0, and
   settlement-worker keeps up.
 - **payments-api itself:** its request rate is unchanged, and the latency is all inside the client

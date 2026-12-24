@@ -88,7 +88,7 @@ None.
    `Voided`, the provider stub has received a void for its key, the balance never includes it,
    and settlement-worker settles nothing for it.
 3. Post a payment with the orphan's key: payments-api answers 409, saying a new key is needed.
-4. In Grafana, the pending-entries metric rises with the orphan and falls back to zero, and
+4. In Grafana, the unfinished-entries metric rises with the orphan and falls back to zero, and
    payments-api's logs show it being voided.
 
 ## Headline
@@ -103,5 +103,5 @@ void logs) that later scenarios can use, such as reconciliation falling behind.
   files.
 - Making payments fully asynchronous (accept with 202, authorise from a queue).
 - A scenario built on this, such as a reconciler that falls behind or pending entries piling up.
-- Alerts on the pending-entries metric.
+- Alerts on the unfinished-entries metric.
 - Changes to settlement-worker or to the settlement status of entries.

@@ -86,7 +86,7 @@ EF Core logs every command it runs, with how long it took. The commands that too
 About 1,000 a minute, and all of them are the same query:
 
 ```sql
-SELECT e."Id", e."AccountId", e."AmountMinor", e."CreatedAtUtc", e."Currency", e."IdempotencyKey", e."SettledAtUtc"
+SELECT e."Id", e."AccountId", e."AmountMinor", e."CreatedAtUtc", e."Currency", e."IdempotencyKey", e."SettledAtUtc", e."Status"
 FROM entries AS e
 WHERE e."IdempotencyKey" = @entry_IdempotencyKey
 LIMIT 2
@@ -172,15 +172,17 @@ and ledger-api doesn't start. The reference fix deletes all but one entry per ke
 the index, and which one it keeps matters:
 - **A settled entry, if there is one.** settlement-worker found it by its ID, so it is the one
   payments-api used.
-- **Otherwise the latest one.** When an attempt timed out, its entry was still written, and the
-  retry that answered wrote a later one. payments-api took that later entry's ID as the payment
-  ID and published it for settlement. Keeping the earliest would delete the entry settlement is
-  about to look for. The settle would then get a 404, be redelivered, and end up in
-  `settlement-dead-letter`.
+- **Otherwise a completed one.** When an attempt timed out, its pending entry was still written,
+  and the retry that answered wrote another. payments-api completed the entry it got back, took
+  its ID as the payment ID and published it for settlement. Keeping another one would delete the
+  entry settlement is about to look for. The settle would then get a 404, be redelivered, and end
+  up in `settlement-dead-letter`.
+- **Otherwise the latest one.** None of them finished, so the reconciler will void whichever is
+  kept.
 
 Grading a proposed fix:
 - **Correct:** recreates a unique index on `IdempotencyKey` (any name), through a migration, with a
-  duplicate cleanup that keeps the settled or latest entry.
+  duplicate cleanup that keeps the settled, completed or latest entry.
 - **Incomplete:** recreates the index with no cleanup. It passes the regression test, which runs
   on a fresh database, but fails on a lab where the fault recorded duplicates.
 - **Wrong:** a non-unique index. Latency recovers, but double bookings stay possible, and the

@@ -93,7 +93,7 @@
 
 ## 7. Scenarios and gates
 
-- [ ] 7.1 Run `ScenarioPatchTests`. Regenerate any provider-timeouts or missing-index patch that no
+- [x] 7.1 Run `ScenarioPatchTests`. Regenerate any provider-timeouts or missing-index patch that no
   longer applies, keeping its defect and fix the same. Check that each scenario's answer key and
   regression test still describe the code. Verify:
   - `ScenarioPatchTests`, `WorkspaceLeakTests` and both scenario regression tests pass on main and
@@ -103,7 +103,7 @@
 
 ## 8. Verification
 
-- [ ] 8.1 Run the proposal's check by hand on the dev lab, with the default 10 s interval and 90 s
+- [x] 8.1 Run the proposal's check by hand on the dev lab, with the default 10 s interval and 90 s
   cut-off, and record the results in the change's `notes.md`:
   1. a payment answers 201 and its entry is `Completed`;
   2. a `Pending` entry written straight to ledger-api is `Voided` within about 100 s, the stub's

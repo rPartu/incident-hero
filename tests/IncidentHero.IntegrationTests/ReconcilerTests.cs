@@ -78,15 +78,27 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
     public async Task Voiding_an_orphan_shows_in_the_gauge_and_the_logs()
     {
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var telemetry = Telemetry.Create(fixture);
-        const string pendingGauge = """{__name__=~"payments_reconciliation_unfinished_entries.*", status="pending"}""";
+        const string unfinished = """sum({__name__=~"payments_reconciliation_unfinished_entries.*"})""";
 
-        var entry = await ledger.PostEntryAsync();
+        // The void fails until the gauge has been seen counting the entry, so the entry can't
+        // finish between two metric exports, however slow the lab is.
+        var mappingId = await ProviderAdmin.AddVoidMappingAsync(provider, statusCode: 500);
+        Guid entryId;
+        try
+        {
+            entryId = (await ledger.PostEntryAsync()).EntryId;
+            await telemetry.WaitForMetricAsync(unfinished, value => value > 0, "an unfinished entry counted");
+        }
+        finally
+        {
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
+        }
 
-        await telemetry.WaitForMetricAsync(pendingGauge, value => value > 0, "a pending entry counted");
-        await WaitForStatusAsync(ledger, entry.EntryId, "Voided");
-        await telemetry.WaitForMetricAsync(pendingGauge, value => value == 0, "no pending entries counted");
-        await telemetry.WaitForLogLineAsync($$"""{service_name="payments-api"} |= "Entry {{entry.EntryId}} voided" """);
+        await WaitForStatusAsync(ledger, entryId, "Voided");
+        await telemetry.WaitForMetricAsync(unfinished, value => value == 0, "no unfinished entries counted");
+        await telemetry.WaitForLogLineAsync($$"""{service_name="payments-api"} |= "Entry {{entryId}} voided" """);
     }
 
     private static Task WaitForStatusAsync(HttpClient ledger, Guid entryId, string status) =>
