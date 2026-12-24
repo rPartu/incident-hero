@@ -48,6 +48,8 @@
 
     <!-- Tests -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.0" />
+    <!-- The version LedgerApi already gets through Npgsql.EntityFrameworkCore.PostgreSQL. -->
+    <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>
