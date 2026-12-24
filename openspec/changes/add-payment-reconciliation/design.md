@@ -77,9 +77,8 @@ It runs every `Reconciliation:Interval` (default 10 s) on a `PeriodicTimer`. Eac
 3. for each `Voiding` entry, calls the provider's void, then moves the entry to `Voided`. If the
    void fails, the entry stays `Voiding` for the next run.
 
-The cut-off is 90 s rather than "tens of seconds" because a request can take up to about 63 s,
-and 90 s leaves a margin above that
-(see Context). A shorter cut-off would still be safe, because the claim makes the request's own
+The cut-off is 90 s rather than "tens of seconds" because a request can take up to about 63 s
+(see Context), and 90 s leaves a margin above that. A shorter cut-off would still be safe, because the claim makes the request's own
 completion fail with 409, but it would cancel payments that were about to succeed.
 
 It lives in payments-api because that service already has the provider client and the ledger

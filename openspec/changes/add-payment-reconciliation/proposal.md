@@ -38,8 +38,8 @@ only trustworthy if the lab it runs on is healthy apart from the fault under tes
 - **payments-api compensates old pending entries.** The payment is a small saga: when it can't
   finish, the reconciler undoes the step that may have happened, so the books match the 5xx the
   client was told. A background job in payments-api, on a fixed interval:
-  1. takes entries that have been `Pending` longer than a cut-off (in configuration, tens of
-     seconds) and marks each one `Voiding`, which stops any later retry from completing it;
+  1. takes entries that have been `Pending` longer than a cut-off (in configuration, longer
+     than the slowest possible request) and marks each one `Voiding`, which stops any later retry from completing it;
   2. asks the provider to void the authorisation for that Idempotency-Key, which succeeds whether
      or not one exists;
   3. marks the entry `Voided`.
