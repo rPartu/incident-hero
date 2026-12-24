@@ -22,12 +22,12 @@ public sealed class ScenarioPatchTests
         try
         {
             // Build applies the defect, and fails naming the scenario if it no longer applies.
-            new Workspace(Paths).Build(scenario, workspace);
+            new Workspace(Paths, ScenarioFolders.UnusedLab).Build(scenario, workspace);
 
             var check = Git.Run(workspace, "apply", "--check", fixPatch);
             Assert.True(check.Succeeded,
                 $"Scenario '{scenario}': fix.patch no longer applies on top of defect.patch. " +
-                $"Regenerate it as described in the scenario's answer key. git said: {check.Output}");
+                $"Regenerate it as described in the scenario's answer key. git said: {check.Message}");
         }
         finally
         {

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Unit tests for the scenario harness, and checks on the scenario files. They need git, but
-       not Docker or the lab, so they run in seconds. -->
+  <!-- Unit tests for the scenario harness, and checks on the scenario files. They need git but not
+       the lab, so they run in seconds. The reset tests also need Docker, and are skipped without it. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
