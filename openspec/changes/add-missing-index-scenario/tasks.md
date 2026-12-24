@@ -94,7 +94,7 @@
 
 ## 7. Verification
 
-- [ ] 7.1 Run the proposal's Check end to end and record the results in the change's notes:
+- [x] 7.1 Run the proposal's Check end to end and record the results in the change's notes:
   1. Run `apply missing-index`, start the lab from the workspace, and wait for steady load.
   2. Run `trigger missing-index`. ledger-api p95 climbs to hundreds of milliseconds, and Tempo shows the lookup's DB span taking most of each `POST /entries`.
   3. Apply `fix.patch` in the workspace and restart the lab. The migration runs on the seeded table, which may hold duplicates, and p95 returns to baseline.

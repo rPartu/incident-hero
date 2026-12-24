@@ -56,13 +56,13 @@ EF Core logs every command with how long it took ("Executed DbCommand (12ms)") a
 parameter values hidden. The commands that took 100 ms or more:
 
 ```logql
-{service_name="<service>"} |~ "Executed DbCommand \\([0-9]{3,}ms\\)"
+{service_name="<service>"} |~ "Executed DbCommand \\([0-9][0-9,]{2,}ms\\)"
 ```
 
 and how many per minute:
 
 ```logql
-sum(count_over_time({service_name="<service>"} |~ "Executed DbCommand \\([0-9]{3,}ms\\)" [1m]))
+sum(count_over_time({service_name="<service>"} |~ "Executed DbCommand \\([0-9][0-9,]{2,}ms\\)" [1m]))
 ```
 
 If one statement accounts for most of the lines, that is the query to look at. If every statement

@@ -47,3 +47,36 @@ Yes. ledger-api's Npgsql spans are named `postgresql` and carry `db.query.text` 
 214 ms of the 233 ms `POST /entries`, while the `INSERT` took 18 ms. The span name tells nothing on
 its own, so the answer key and the runbook should point at `db.query.text`. The design's runbook
 decision stands as written.
+
+## Task 7.1: the proposal's Check, end to end (2026-12-24)
+
+Same 4-core machine, starting from no workspace and no ledger volume, with the seed at 1,750,000
+rows.
+
+1. **Apply and baseline.** `apply missing-index` built the workspace from commit d137326. The lab
+   started from it on a fresh volume, and the defect's migration ran. Baseline after 4 minutes:
+   ledger `POST /entries` p95 4.9 ms, payments p95 22.8 ms, 20 entries/s, no 5xx.
+2. **Trigger.** `trigger missing-index` ran `seed.sql` in 27 s. ledger p95 spiked to 1.18 s at 2
+   minutes, then settled at 0.21-0.24 s (4, 6 and 8 minutes). payments p95 was 0.23-0.32 s.
+   There were no 5xx, both settlement queues stayed at 0, and no duplicate keys were recorded. In
+   a sampled trace, the idempotency-key lookup's `postgresql` span took 222 ms of the 225 ms
+   `POST /entries`; the `INSERT`, the settle lookup by `Id` and the `UPDATE` took about 2 ms each.
+   The 7 dead-lettered settlements seen in task 6.1 did not happen here, which confirms they came
+   from the truncate.
+3. **Fix.** No duplicates were recorded at this size, so to exercise the cleanup, two duplicated
+   keys were added by hand as in task 4.2 (three rows with the middle one settled, and two
+   unsettled rows). Then `fix.patch` was applied in the workspace and the lab restarted. The
+   migration ran on the 1.77 million-row table in about 8.5 s: 4.3 s for the cleanup and 4.2 s
+   for `CREATE UNIQUE INDEX`. It kept the settled row and the latest row. Five minutes later,
+   ledger p95 was 4.8 ms and payments p95 20.6 ms, back to baseline. `EXPLAIN` of the lookup
+   showed `Index Scan using "IX_entries_IdempotencyKey"`.
+4. **Reset.** With the lab stopped, `reset` removed the workspace and the ledger volume, leaving no
+   volumes at all. A lab started from main then had only main's two migrations, all four indexes
+   on `entries` (`IX_entries_IdempotencyKey` included), no seeded or hand-made rows, and ledger
+   p95 6.8 ms.
+
+Found while checking: EF Core writes durations of a second or more with a thousands separator
+(`Executed DbCommand (4,154ms)`), so the slow-command LogQL in the answer key and the runbook
+missed exactly the slowest commands. Both now match `\([0-9][0-9,]{2,}ms\)`. The answer key's
+latency ranges were widened to cover both measured runs (0.2-0.6 s), and its migration time
+corrected to about 9 s.

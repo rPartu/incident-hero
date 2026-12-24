@@ -21,8 +21,8 @@ On the **Incident Hero overview** dashboard (Grafana, <http://localhost:3000>). 
 
 | Panel | Healthy | During the incident |
 | --- | --- | --- |
-| p95 latency, ledger-api | about 5 ms | **0.3-0.6 s**, with a first spike to about 0.9 s |
-| p95 latency, payments-api | about 23 ms | **0.4-0.6 s**: ledger-api's time plus its own |
+| p95 latency, ledger-api | about 5 ms | **0.2-0.6 s**, after a first spike to about 1 s in the first 2-3 minutes |
+| p95 latency, payments-api | about 23 ms | **0.2-0.6 s**: ledger-api's time plus its own |
 | Error rate, both services | 0 | **0**: everything still succeeds, just slowly |
 | Request rate | 20/s payments-api, 40/s ledger-api | unchanged |
 | Queue depth, `settlement` and `settlement-dead-letter` | 0 | unchanged |
@@ -45,7 +45,7 @@ histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_durat
 ```
 
 How long ledger-api's database operations take. It moves with ledger-api's latency, from about 5 ms
-to 0.3-0.6 s, so the time is in the database:
+to 0.2-0.6 s, so the time is in the database:
 
 ```promql
 histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket{service_name="ledger-api"}[5m])))
@@ -80,7 +80,7 @@ There are no errors or warnings in any service. That is part of the picture: not
 EF Core logs every command it runs, with how long it took. The commands that took 100 ms or more:
 
 ```logql
-{service_name="ledger-api"} |~ "Executed DbCommand \\([0-9]{3,}ms\\)"
+{service_name="ledger-api"} |~ "Executed DbCommand \\([0-9][0-9,]{2,}ms\\)"
 ```
 
 About 1,000 a minute, and all of them are the same query:
@@ -162,8 +162,9 @@ the database runs out of CPU and it gets much worse. This was measured at 3 mill
 
 Put the unique index back (the scenario's `fix.patch`): `HasIndex(e => e.IdempotencyKey).IsUnique()`
 in `LedgerDbContext`, and a new migration, `RestoreEntryIdempotencyIndex`, that creates
-`IX_entries_IdempotencyKey`. ledger-api applies it when it starts. Creating the index on 1.75
-million rows takes a few seconds.
+`IX_entries_IdempotencyKey`. ledger-api applies it when it starts. On 1.75 million rows the
+migration takes about 9 seconds (4 s for the duplicate cleanup, 4 s for the index), during which
+ledger-api isn't answering yet.
 
 **The migration must remove duplicates first.** If the fault ran long enough to record any, and
 on a live system you can't know that it didn't, `CREATE UNIQUE INDEX` fails, the migration fails,
