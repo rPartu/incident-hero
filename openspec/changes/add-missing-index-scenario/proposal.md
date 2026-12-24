@@ -18,8 +18,9 @@ Everything works on a small table, and requests slow down as the table grows.
     database, a few million rows, as after a data import. Under baseline load each lookup then
     takes hundreds of milliseconds. ledger-api latency climbs, and payments-api's calls to the
     ledger slow down and start to fail.
-  - **Reference fix:** a migration that puts the unique index back, with the model and snapshot
-    to match.
+  - **Reference fix:** a migration that removes any duplicate entries the defect let through,
+    then puts the unique index back, with the model and snapshot to match. Without the cleanup the
+    index can't be created on a lab that ran with the defect.
   - **Regression test:** fails with the defect and passes with the fix. It lives in
     `tests/Scenarios.RegressionTests`, tagged with the scenario name like the provider-timeouts
     test.
@@ -56,8 +57,11 @@ Everything works on a small table, and requests slow down as the table grows.
 - `tests/Scenarios.RegressionTests`: the missing-index test. `tests/ScenarioHarness.Tests`: the
   patch-applies and leak checks pick up the new scenario on their own; the new trigger gets unit
   tests.
-- `runbooks/`: one new runbook.
-- No change to the lab's code on `main`, and no new packages.
+- `tests/IncidentHero.IntegrationTests`: a ledger test that concurrent retries of one entry are
+  recorded once.
+- `runbooks/`: one new runbook. README: reset now also wipes the dev lab's ledger data.
+- No change to the lab's code on `main`. The regression tests reference `Npgsql`, which is already
+  in the dependency graph, to query the database directly.
 
 ## Check
 1. Run `apply missing-index`, start the lab from the workspace, and wait for steady load.
