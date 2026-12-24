@@ -228,10 +228,9 @@ no scenario, no file and no fix.
 - [The loop floods the logs: two warnings and a trace per delivery, many times a second] → The
   lab is local and the flood is the evidence. The answer key tells the reader to stop the lab
   after the check. The verification task measures the rate and the answer key records it.
-- [Other payments slow down behind the loop] → Measured in the verification task, not promised. The
-  worker processes one message at a time, and the requeued message keeps coming back between them,
-  so settlement may slow down. Either way it is part of the evidence, and the regression test only
-  checks that a payment still settles within 60 s with the fix.
+- [Other payments slow down behind the loop] → Measured in task 4.1 (notes.md): they don't.
+  Settlement stays at the full 20 a second while the poison message loops about 250 times a
+  second, so the fault shows as log volume, 404s and CPU, not lag.
 - [An upgrade to RabbitMQ 4.5+ may change nack again] → The pin makes upgrades deliberate, and
   both the integration test and the regression test run on them.
 - [The defect's comment change makes the bug easy to spot by reading the consumer] → Accepted.

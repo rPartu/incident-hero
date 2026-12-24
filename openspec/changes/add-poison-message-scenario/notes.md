@@ -34,3 +34,39 @@ password appeared in neither output.
 - `fix.patch` applied on top of the defect leaves `SettlementConsumer.cs` byte-identical to main.
 - `publish.json` was added with these patches rather than in 4.1: the harness test
   `Every_scenario_has_one_trigger_file_the_harness_can_run` fails for a scenario folder without one.
+
+## 4.1 The loop on a live defect lab (2026-12-24)
+
+Lab started from the workspace under the baseline load (20 payments/s), `trigger poison-message`
+at 21:17:04 UTC. Counts are per minute from Loki and Prometheus, through Grafana's datasource
+proxy.
+
+| | Before | +1 min | +5 min |
+|---|---|---|---|
+| ledger-api settle 404s per second (`http_server_request_duration_seconds_count`, settle route) | 0 | 267 | 249 |
+| ledger-api settle 200s per second | 20 | 20 | 20 |
+| ledger-api warnings naming the payment ID, per minute | 0 | 16,079 | 14,918 |
+| settlement-worker "Failed to settle" warnings, per minute | 0 | ~15,900 | 14,654 |
+| settlement-worker "settled" lines, per minute | 1,179 | 1,193 | 1,194 |
+| `settlement` ready / unacked | 0 / 0 | 0 / 1 | 0 / 1 |
+| `settlement-dead-letter` ready | 0 | 0 | 0 |
+
+- The loop runs at about 250 deliveries a second, one ledger round trip each, and does not slow:
+  the count never reaches the limit. Other payments still settle at the full 20 a second, so the
+  design's "settlement may slow down" risk did not happen here; the loop costs CPU (RabbitMQ about
+  20%, Postgres about 11% in `docker stats`) and log volume, not throughput.
+- The settlement queue shows one unacked message for the whole time and nothing ready: the poison
+  message is always in flight. The dead-letter queue stays at 0.
+- Each delivery is its own trace, rooted at settlement-worker's `deliver settlement` consumer span,
+  with the worker's `POST` client span and ledger-api's `POST /entries/{entryId:guid}/settle`
+  server span (404) under it. The published message carries no `traceparent`, so none of them
+  links back to payments-api.
+- ledger-api's warning names the entry ID ("Settle requested for unknown entry ..."); the worker's
+  warning names only the delivery tag. The payment ID comes from ledger-api's logs or the trace.
+
+## 4.2 Regression test (2026-12-24)
+
+- On main: passed 5 runs in a row, about 30 s each (most of it the lab starting).
+- In a grading copy of the workspace (the missing-index answer key's steps): with the defect it
+  failed with "Waited 60 s for the event for an unknown payment to reach settlement-dead-letter,
+  and it didn't happen." With `fix.patch` applied it passed in 30 s.

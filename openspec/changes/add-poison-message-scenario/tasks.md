@@ -32,14 +32,14 @@
 
 ## 4. Trigger file and regression test
 
-- [ ] 4.1 Write `scenarios/poison-message/publish.json` (decision 3) with routing key `settlement` and a `PaymentId` from a fresh GUID. No value names the scenario. (Written with 3.1, because the harness tests require every scenario folder to have a trigger file.) Against a lab started from the workspace under baseline load, run `trigger poison-message` and record in the notes:
+- [x] 4.1 Write `scenarios/poison-message/publish.json` (decision 3) with routing key `settlement` and a `PaymentId` from a fresh GUID. No value names the scenario. (Written with 3.1, because the harness tests require every scenario folder to have a trigger file.) Against a lab started from the workspace under baseline load, run `trigger poison-message` and record in the notes:
   - the redelivery rate (settlement-worker warnings per second for that payment ID in Loki) after 1 and 5 minutes;
   - `settlement-dead-letter` depth (stays 0) and the settlement queue's ready and unacked counts;
   - settlement throughput and the time from payment to settled for other payments, before and during the loop;
   - whether ledger-api's 404s and the worker's warnings share a trace per delivery.
 
   If the loop stops other payments settling, or makes the lab unusable, note it and adjust the design's risks before going on.
-- [ ] 4.2 Add `PoisonMessageTests` to `tests/Scenarios.RegressionTests` (decision 6):
+- [x] 4.2 Add `PoisonMessageTests` to `tests/Scenarios.RegressionTests` (decision 6):
   - canary on the first line, `[Trait("Scenario", "poison-message")]`, and its own `AppHostFixture`;
   - wait for both queues, publish `{"PaymentId":"<new GUID>"}` to `settlement` over AMQP, wait with `Eventually` for that body in `settlement-dead-letter`;
   - make one payment through payments-api and wait for ledger-api to report it settled.
