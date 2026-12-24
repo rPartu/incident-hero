@@ -35,6 +35,25 @@ public static class Payments
         return entry;
     }
 
+    // Posts an entry straight to ledger-api, as payments-api does before authorising a payment.
+    public static async Task<EntryResponse> PostEntryAsync(
+        this HttpClient ledger, string? accountId = null, long amountMinor = 500, string? idempotencyKey = null)
+    {
+        using var response = await ledger.PostAsJsonAsync(
+            "/entries",
+            new { idempotencyKey = idempotencyKey ?? Guid.NewGuid().ToString(), accountId = accountId ?? NewAccountId(), amountMinor, currency = "GBP" },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return await response.ReadEntryAsync();
+    }
+
+    public static async Task<HttpStatusCode> MoveEntryAsync(this HttpClient ledger, Guid entryId, string status)
+    {
+        using var response = await ledger.PostAsJsonAsync(
+            $"/entries/{entryId}/status", new { status }, TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
     public static async Task<EntryResponse> ReadEntryAsync(this HttpResponseMessage response)
     {
         var entry = await response.Content.ReadFromJsonAsync<EntryResponse>(TestContext.Current.CancellationToken);
@@ -47,4 +66,4 @@ public sealed record PaymentResponse(Guid PaymentId);
 
 public sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
 
-public sealed record EntryResponse(Guid EntryId, bool Settled);
+public sealed record EntryResponse(Guid EntryId, bool Settled, string Status);

@@ -2,7 +2,7 @@
 
 ## 1. ledger-api: entry status and atomic moves
 
-- [ ] 1.1 Add the `EntryStatus` enum (`Pending`, `Completed`, `Voiding`, `Voided`) and a `Status`
+- [x] 1.1 Add the `EntryStatus` enum (`Pending`, `Completed`, `Voiding`, `Voided`) and a `Status`
   property on `LedgerEntry`, stored as text with `HasConversion<string>()`, with an index on
   `(Status, CreatedAtUtc)`. Run `dotnet ef migrations add AddEntryStatus` through the local tool
   and give the new column `defaultValue: "Completed"` in the migration, as the design's "Under the
@@ -12,14 +12,14 @@
   - started on an existing dev volume, the lab keeps every old entry's balance (old rows read as
     `Completed` in `psql`);
   - `dotnet build` has no warnings.
-- [ ] 1.2 Add `ILedgerStore.Move(entryId, from, to)` as one `ExecuteUpdateAsync` with
+- [x] 1.2 Add `ILedgerStore.Move(entryId, from, to)` as one `ExecuteUpdateAsync` with
   `WHERE Id = @id AND Status = @from`, reading the entry only when no row changed: missing → not
   found, already at `to` → success, otherwise → conflict. Add `POST /entries/{id}/status`, allowing
   only `Pending → Completed`, `Pending → Voiding` and `Voiding → Voided` (any other move is 409).
   Add integration tests in `tests/IncidentHero.IntegrationTests` for the scenarios of "Entries move
   only along allowed status changes" and "Repeating a status change changes nothing" that start
   from a completed entry, plus the 404. Verify the tests pass and `dotnet build` has no warnings.
-- [ ] 1.3 Make `POST /entries` write new entries as `Pending`, filter `GetBalances` to `Completed`,
+- [x] 1.3 Make `POST /entries` write new entries as `Pending`, filter `GetBalances` to `Completed`,
   and give `MarkSettled` the conditional form with `Status = Completed`, answering 409 for any
   other status. In payments-api, add `LedgerClient.MoveAsync` and complete the entry straight after
   recording it, keeping today's order otherwise, so payments still count in the balance. Add the
@@ -27,7 +27,9 @@
   `Voiding` moves at once on one entry, exactly one success between them), and the scenarios of
   "Balance reflects recorded entries" and "Entries can be marked settled". Verify:
   - the new tests pass 5 runs in a row;
-  - every existing test still passes, unchanged.
+  - every existing test still passes. The one exception is `LedgerIdempotencyTests`, which posts
+    straight to ledger-api and now completes its entry before checking the balance, as the
+    MODIFIED "Repeated entries for one payment are recorded once" requirement says.
 
 ## 2. ledger-api: listing and reporting status
 

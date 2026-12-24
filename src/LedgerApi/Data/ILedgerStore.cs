@@ -7,11 +7,18 @@ public interface ILedgerStore
     // Returns whichever entry is stored under that key: the new one, or the one recorded earlier.
     LedgerEntry GetOrAdd(LedgerEntry entry);
 
-    // Sum of the account's entries per currency. Empty when the account has no entries.
+    // Sum of the account's completed entries per currency. Empty when the account has none.
     IReadOnlyDictionary<string, long> GetBalances(string accountId);
 
-    // Marks the entry as settled; settling an already-settled entry succeeds without changing it.
+    // Moves the entry from one status to another in a single UPDATE, so two callers can't both move
+    // it out of the same status. Returns the entry as stored afterwards: its status is `to` if this
+    // call moved it or it was already there, and anything else means the move was refused.
     // Returns null when there's no entry with that id.
+    LedgerEntry? Move(Guid entryId, EntryStatus from, EntryStatus to);
+
+    // Marks a completed entry as settled; settling an already-settled entry succeeds without
+    // changing it. Returns the entry as stored afterwards, which stays unsettled if it isn't
+    // completed. Returns null when there's no entry with that id.
     LedgerEntry? MarkSettled(Guid entryId);
 
     // Returns null when there's no entry with that id.

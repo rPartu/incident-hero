@@ -41,10 +41,15 @@ public static class PaymentEndpoints
             }
 
             Guid? paymentId;
+            var completed = false;
             try
             {
                 paymentId = await ledger.RecordEntryAsync(
                     idempotencyKey!, payment.AccountId!, payment.AmountMinor, payment.Currency!, cancellationToken);
+                if (paymentId is not null)
+                {
+                    completed = await ledger.MoveAsync(paymentId.Value, "Completed", cancellationToken);
+                }
             }
             catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
             {
@@ -64,6 +69,15 @@ public static class PaymentEndpoints
                     statusCode: StatusCodes.Status409Conflict,
                     title: "Idempotency key already used",
                     detail: $"Idempotency key '{idempotencyKey}' was already used for a different payment.");
+            }
+
+            if (!completed)
+            {
+                logger.LogWarning("Payment {PaymentId} was cancelled before it could complete", paymentId);
+                return Results.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Payment cancelled",
+                    detail: $"The payment with idempotency key '{idempotencyKey}' was cancelled. Send it again with a new key.");
             }
 
             logger.LogInformation(

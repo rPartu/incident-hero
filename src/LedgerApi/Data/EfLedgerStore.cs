@@ -26,30 +26,31 @@ public sealed class EfLedgerStore(LedgerDbContext context) : ILedgerStore
         }
     }
 
-    public LedgerEntry? TryGet(Guid entryId) => context.Entries.SingleOrDefault(e => e.Id == entryId);
+    public LedgerEntry? TryGet(Guid entryId) => context.Entries.AsNoTracking().SingleOrDefault(e => e.Id == entryId);
+
+    public LedgerEntry? Move(Guid entryId, EntryStatus from, EntryStatus to)
+    {
+        // The status check is in the UPDATE's WHERE clause, so Postgres decides atomically which of
+        // two racing moves wins; the loser updates no row.
+        context.Entries
+            .Where(e => e.Id == entryId && e.Status == from)
+            .ExecuteUpdate(setters => setters.SetProperty(e => e.Status, to));
+
+        return TryGet(entryId);
+    }
 
     public LedgerEntry? MarkSettled(Guid entryId)
     {
-        var entry = context.Entries.SingleOrDefault(e => e.Id == entryId);
-        if (entry is null)
-        {
-            return null;
-        }
+        context.Entries
+            .Where(e => e.Id == entryId && e.Status == EntryStatus.Completed && e.SettledAtUtc == null)
+            .ExecuteUpdate(setters => setters.SetProperty(e => e.SettledAtUtc, DateTimeOffset.UtcNow));
 
-        if (entry.SettledAtUtc is not null)
-        {
-            return entry;
-        }
-
-        var settled = entry with { SettledAtUtc = DateTimeOffset.UtcNow };
-        context.Entry(entry).CurrentValues.SetValues(settled);
-        context.SaveChanges();
-        return settled;
+        return TryGet(entryId);
     }
 
     public IReadOnlyDictionary<string, long> GetBalances(string accountId) =>
         context.Entries
-            .Where(e => e.AccountId == accountId)
+            .Where(e => e.AccountId == accountId && e.Status == EntryStatus.Completed)
             .GroupBy(e => e.Currency)
             .ToDictionary(g => g.Key, g => g.Sum(e => e.AmountMinor));
 }

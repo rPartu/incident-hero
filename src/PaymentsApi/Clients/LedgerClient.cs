@@ -25,6 +25,22 @@ public sealed class LedgerClient(HttpClient http)
         return entry!.EntryId;
     }
 
+    // Moves the entry to a new status ("Completed", "Voiding" or "Voided"). Returns false when
+    // ledger-api refuses the move because the entry is in a status it can't move from (409), which
+    // means someone else moved it first. Any other failure throws.
+    public async Task<bool> MoveAsync(Guid entryId, string status, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync($"/entries/{entryId}/status", new { status }, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return false;
+        }
+
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
     private sealed record LedgerEntryRequest(string IdempotencyKey, string AccountId, long AmountMinor, string Currency);
 
     private sealed record LedgerEntryResponse(Guid EntryId);

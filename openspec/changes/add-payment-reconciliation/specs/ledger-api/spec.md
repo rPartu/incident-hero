@@ -15,6 +15,29 @@ code, with the status `Pending`, and return the new entry's ID.
 - **WHEN** a client posts an entry with a non-positive amount or no account ID
 - **THEN** ledger-api responds 400 and records nothing
 
+### Requirement: Repeated entries for one payment are recorded once
+ledger-api SHALL require an idempotency key on every entry and record at most one entry per
+idempotency key, so a retried request cannot apply a payment twice.
+
+#### Scenario: Retried entry
+- **WHEN** a client posts the same entry with idempotency key `pay-1` twice and completes it
+- **THEN** both responses return the same entry ID
+- **AND** the account balance includes the amount once
+
+#### Scenario: Retries that arrive together
+- **WHEN** several clients post the same entry with idempotency key `pay-1` at the same moment, and the entry is completed
+- **THEN** every response returns the same entry ID
+- **AND** the account balance includes the amount once
+
+#### Scenario: Reused key with a different entry
+- **WHEN** a client posts an entry with idempotency key `pay-1`, then posts a different account, amount or currency with the same key
+- **THEN** ledger-api responds 409 to the second request
+- **AND** the account balance includes at most the first entry
+
+#### Scenario: Missing idempotency key
+- **WHEN** a client posts an entry without an idempotency key
+- **THEN** ledger-api responds 400 and records nothing
+
 ### Requirement: Balance reflects recorded entries
 ledger-api SHALL return an account's balance as the sum of its `Completed` entries, per currency.
 Entries that are `Pending`, `Voiding` or `Voided` SHALL NOT count toward the balance.
