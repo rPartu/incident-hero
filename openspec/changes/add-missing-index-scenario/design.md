@@ -15,6 +15,12 @@
 - payments-api calls the ledger through the standard resilience handler with its defaults (10 s
   per attempt, retries on timeouts and 5xx), and every retry carries the same idempotency key.
   The standard pipeline's 30 s total timeout bounds each call.
+- The payment ID is the ledger entry ID. payments-api publishes the ID from the ledger response
+  it received, and settlement-worker settles exactly that ID. A settle that gets a 404 is
+  redelivered until RabbitMQ dead-letters it.
+- With duplicates under one key, `GetOrAdd`'s `SingleOrDefault` throws "Sequence contains more
+  than one element", so every later request with that key gets a 500. That is a second symptom
+  of the defect, and payments-api's retries make it worse.
 - The harness picks a trigger by the trigger file in the scenario folder. Each kind of trigger is
   an `ITrigger` registered in `AddScenarioHarness`, and `WireMockTrigger` is the only one so far.
   The harness runs external programs through `Git.Run`, which starts `git` only.
@@ -60,8 +66,15 @@ cleanup would, so it is a clue for a reader of the code.
 ### 2. The reference fix recreates the index after removing duplicates
 `fix.patch` adds a migration (`<timestamp>_RestoreEntryIdempotencyIndex`) and puts `HasIndex(...)`
 back in the model and snapshot. Before it creates the unique index, the migration runs one SQL
-statement that deletes duplicate rows per `IdempotencyKey`, keeping the earliest by
-`CreatedAtUtc` then `Id`.
+statement that deletes duplicate rows per `IdempotencyKey`. It keeps one row per key: a settled
+row if there is one, otherwise the latest by `CreatedAtUtc` then `Id`.
+
+Which row stays matters. When an attempt times out, its row is still written, and the retry that
+answers writes a later one. payments-api uses the later row's ID as the payment ID and publishes
+it to settlement. Keeping the earliest row would delete the one payments-api knows about: its
+settle would get a 404, be redelivered, and be dead-lettered. That symptom looks like a poison
+message. A settled row is certainly the one payments-api used. Among unsettled rows, the latest
+is the retry that answered, because each attempt stamps `CreatedAtUtc` when it starts.
 
 The delete is needed. While the defect runs, a slow ledger makes payments-api time out and
 retry with the same key, and with no unique index a retry can record a second row. On a database
@@ -78,8 +91,8 @@ live re-check. The answer key says so: it separates a minimal fix from an incomp
 ### 3. The trigger runs `seed.sql` with `psql` inside the lab's Postgres container
 A new `PostgresTrigger : ITrigger` with `FileName => "seed.sql"`. It runs:
 
-1. `docker ps --filter volume=incident-hero-ledgerdb-data --format {{.Names}}` to find the dev
-   lab's Postgres container. Aspire gives containers random suffixes, but only the dev lab mounts
+1. `docker ps --filter volume=<ledger volume> --format {{.Names}}` to find the dev lab's
+   Postgres container. Aspire gives containers random suffixes, but only the dev lab mounts
    that named volume. Test labs use anonymous volumes and are never picked by mistake.
 2. `docker exec -i <container> psql -U postgres -d ledgerdb -v ON_ERROR_STOP=1 -q`, with the SQL
    file on standard input.
@@ -110,7 +123,9 @@ workingDirectory, arguments, standardInput?)`, and `Git.Run` keeps its signature
 `incident-hero-ledgerdb-data`
 (`docker ps -a --filter volume=... --format {{.Names}}`).
 
-- If one does, reset stops with "stop the lab first" and changes nothing.
+- If one does, reset stops and changes nothing. The message names the container(s) and says to
+  stop the lab. A stopped container left behind by a killed AppHost also holds the volume, so the
+  message also says `docker rm <name>` releases it.
 - Otherwise reset removes the workspace, then runs `docker volume rm incident-hero-ledgerdb-data`.
   "No such volume" counts as success.
 - If Docker can't be reached, no lab can be running, so reset removes the workspace and warns that
@@ -119,9 +134,16 @@ workingDirectory, arguments, standardInput?)`, and `Git.Run` keeps its signature
 Aspire removes its containers when the AppHost stops, so a stopped lab leaves no container
 holding the volume.
 
-The volume name moves into one constant, `LabVolumes.LedgerData`, that the trigger and reset
-share. A test reads `AppHost.cs` and fails if the name there differs, so a renamed volume can't
-silently turn reset into a no-op.
+The volume name becomes a setting, `LabSettings(LedgerVolume)`, registered in
+`AddScenarioHarness` and shared by the trigger and reset. `LabSettings.Default` uses
+`incident-hero-ledgerdb-data`. Tests register their own setting with a random volume name, so a
+test never touches the dev lab's real data, even when that lab is running on the same machine.
+That also lets reset's volume handling be tested automatically: a test makes a throwaway volume
+with `docker volume create` and checks reset removes it, and a volume that doesn't exist counts
+as success. Only the "lab still running" case is checked by hand, because it needs a container.
+
+A test reads `AppHost.cs` and fails if the name in `LabSettings.Default` differs, so a renamed
+volume can't silently turn reset into a no-op.
 
 - *Alternative, a separate volume for workspace labs:* rejected. The workspace's AppHost is a
   copy of main's, and changing it in the workspace would need its own patch on every scenario.
@@ -168,7 +190,7 @@ key. It is not the scenario's regression test, because it doesn't fail every tim
 - telling a slow query apart from a slow dependency (DB client spans vs HTTP client spans);
 - the queries for `db_client_operation_duration_seconds`;
 - Tempo searches on `span.db.system.name="postgresql"` sorted by duration;
-- reading the statement text on the span;
+- reading the statement text on the span, if Npgsql records it (checked in task 5.1);
 - checking the schema the code expects (the migrations, the model) against the query's `WHERE`;
 - a look-alike: a slow ledger caused by load from payments-api's retries.
 
@@ -216,6 +238,12 @@ It names no scenario, index or fix, and the leak test checks it like the other r
   being missing is treated as "no lab running", with a warning.
 - [`docker ps --filter volume=` matching more than one container] → Only possible if two dev labs
   share the volume. The trigger then stops and lists the containers.
+- [The DB spans may not carry the SQL text (`db.query.text`), which the answer key and runbook
+  rely on] → Checked in task 5.1 while the lab is up. If it's missing, the evidence is the span
+  name, which names the table and operation, together with the duration metric. The answer key
+  and the runbook are written to match.
+- [The fix's cleanup deletes a row someone depends on] → Decision 2 keeps the settled row, or the
+  latest, which is the one payments-api returned and published.
 - [The `GetOrAdd` comment is a strong clue] → Accepted. Real code has stale comments, and the
   scenario is not meant to be a trick.
 

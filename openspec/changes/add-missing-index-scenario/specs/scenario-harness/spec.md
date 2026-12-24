@@ -32,8 +32,8 @@ scratch.
   entries
 
 #### Scenario: Lab still running
-- **WHEN** the harness resets while the lab is still using its ledger data
-- **THEN** it stops with a message saying to stop the lab first
+- **WHEN** the harness resets while a container is still using the lab's ledger data
+- **THEN** it stops with a message naming the container and saying to stop the lab first
 - **AND** the workspace and the ledger data are unchanged
 
 #### Scenario: No ledger data
