@@ -2,7 +2,7 @@
 
 ## 1. Lab: pinned RabbitMQ image and the dev lab's label
 
-- [ ] 1.1 In `AppHost.cs`, pin RabbitMQ with `.WithImageTag("4.4.2")` before `.WithManagementPlugin()` (decision 5), and, outside the Testing environment, add `.WithContainerRuntimeArgs("--label", "incident-hero.lab=dev")` (decision 4), each with a one-line comment saying why. Add `BrokerLabel` to `LabSettings`, with `LabSettings.Default` set to `incident-hero.lab=dev`, and extend the existing AppHost-matches-`LabSettings` test to check the label too. Verify:
+- [x] 1.1 In `AppHost.cs`, pin RabbitMQ with `.WithImageTag("4.4.2")` before `.WithManagementPlugin()` (decision 5), and, outside the Testing environment, add `.WithContainerRuntimeArgs("--label", "incident-hero.lab=dev")` (decision 4), each with a one-line comment saying why. Add `BrokerLabel` to `LabSettings`, with `LabSettings.Default` set to `incident-hero.lab=dev`, and extend the existing AppHost-matches-`LabSettings` test to check the label too. Verify:
   - the dev lab starts, and `docker inspect` shows image `rabbitmq:4.4.2-management` and the label on the RabbitMQ container;
   - a lab started by the integration tests has no such label;
   - the full integration suite passes, `SettlementDeadLetterTests` included.
