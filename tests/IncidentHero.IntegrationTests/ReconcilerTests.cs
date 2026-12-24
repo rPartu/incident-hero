@@ -74,6 +74,21 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
             "The entry was voided without the provider receiving the void again.");
     }
 
+    [Fact]
+    public async Task Voiding_an_orphan_shows_in_the_gauge_and_the_logs()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var telemetry = Telemetry.Create(fixture);
+        const string pendingGauge = """{__name__=~"payments_reconciliation_unfinished_entries.*", status="pending"}""";
+
+        var entry = await ledger.PostEntryAsync();
+
+        await telemetry.WaitForMetricAsync(pendingGauge, value => value > 0, "a pending entry counted");
+        await WaitForStatusAsync(ledger, entry.EntryId, "Voided");
+        await telemetry.WaitForMetricAsync(pendingGauge, value => value == 0, "no pending entries counted");
+        await telemetry.WaitForLogLineAsync($$"""{service_name="payments-api"} |= "Entry {{entry.EntryId}} voided" """);
+    }
+
     private static Task WaitForStatusAsync(HttpClient ledger, Guid entryId, string status) =>
         Eventually.UntilAsync(
             $"entry {entryId} to be {status}",

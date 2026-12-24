@@ -29,7 +29,10 @@ public sealed class AppHostFixture : IAsyncLifetime
         // cut-off stays above the provider's 3 s budget, so a payment still in flight is never voided.
         appHost.CreateResourceBuilder<IResourceWithEnvironment>("payments-api")
             .WithEnvironment("Reconciliation__Interval", ReconcilerInterval.ToString())
-            .WithEnvironment("Reconciliation__PendingCutoff", ReconcilerPendingCutoff.ToString());
+            .WithEnvironment("Reconciliation__PendingCutoff", ReconcilerPendingCutoff.ToString())
+            // Aspire exports metrics every second only in Development; the default minute would let
+            // an orphan's few seconds as pending pass between two exports.
+            .WithEnvironment("OTEL_METRIC_EXPORT_INTERVAL", "1000");
         App = await appHost.BuildAsync().WaitAsync(StartTimeout);
         await App.StartAsync().WaitAsync(StartTimeout);
 

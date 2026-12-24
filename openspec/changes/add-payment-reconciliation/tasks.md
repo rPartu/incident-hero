@@ -84,7 +84,7 @@
 
 ## 6. Telemetry
 
-- [ ] 6.1 Add the `PaymentsApi.Reconciliation` meter with the
+- [x] 6.1 Add the `PaymentsApi.Reconciliation` meter with the
   `payments.reconciliation.unfinished_entries` gauge tagged `status`, register it with
   `WithMetrics(m => m.AddMeter(...))`, and log each void, skipped claim and failed void with the
   entry ID and idempotency key. Add a test for "An orphan is voided" in the telemetry tests: the
