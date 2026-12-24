@@ -9,7 +9,8 @@
 
 ############################ ledger-api ############################
 
-### Entry recorded: 201 with an entry ID
+### Entry recorded: 201 with an entry ID and status Pending
+# @name entry1
 POST {{ledger}}/entries
 Content-Type: application/json
 
@@ -39,13 +40,36 @@ Content-Type: application/json
 
 { "accountId": "acc-1", "amountMinor": 1250, "currency": "GBP" }
 
+### Pending entries: lists ledger-1 (an age of 0 lists every pending entry)
+GET {{ledger}}/entries?status=Pending&olderThanSeconds=0
+
+### Complete the first entry: 200 with status Completed; repeating it changes nothing
+POST {{ledger}}/entries/{{entry1.response.body.entryId}}/status
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+### Void a completed entry: 409, only a pending entry can start voiding
+POST {{ledger}}/entries/{{entry1.response.body.entryId}}/status
+Content-Type: application/json
+
+{ "status": "Voiding" }
+
 ### Second entry, for the balance check
+# @name entry2
 POST {{ledger}}/entries
 Content-Type: application/json
 
 { "idempotencyKey": "ledger-2", "accountId": "acc-1", "amountMinor": 750, "currency": "GBP" }
 
-### Balance after entries: GBP 2000 for acc-1 (after the requests above, before any payments)
+### Complete the second entry
+POST {{ledger}}/entries/{{entry2.response.body.entryId}}/status
+Content-Type: application/json
+
+{ "status": "Completed" }
+
+### Balance after entries: GBP 2000 for acc-1, counting only completed entries (after the requests
+### above, before any payments)
 GET {{ledger}}/accounts/acc-1/balance
 
 ### Unknown account: 200 with no balances

@@ -104,6 +104,22 @@ public static class EntryEndpoints
             return Results.Ok(new SettlementResponse(settled.Id, Settled: true, settled.Status));
         });
 
+        // Lists the entries that have had a status for longer than an age, so the reconciler can find
+        // payments that never finished. An age of zero lists every entry with that status.
+        app.MapGet("/entries", (EntryStatus status, int olderThanSeconds, ILedgerStore store) =>
+        {
+            if (olderThanSeconds < 0)
+            {
+                return Results.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid age",
+                    detail: "olderThanSeconds can't be negative.");
+            }
+
+            var entries = store.List(status, DateTimeOffset.UtcNow.AddSeconds(-olderThanSeconds));
+            return Results.Ok(entries.Select(e => new EntrySummary(e.Id, e.IdempotencyKey, e.Status)));
+        });
+
         // Reports an entry's status and settlement status.
         app.MapGet("/entries/{entryId:guid}", (Guid entryId, ILedgerStore store) =>
         {

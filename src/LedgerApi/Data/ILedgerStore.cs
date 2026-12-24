@@ -21,6 +21,9 @@ public interface ILedgerStore
     // completed. Returns null when there's no entry with that id.
     LedgerEntry? MarkSettled(Guid entryId);
 
+    // Entries with the given status created before the given time, oldest first.
+    IReadOnlyList<LedgerEntry> List(EntryStatus status, DateTimeOffset createdBefore);
+
     // Returns null when there's no entry with that id.
     LedgerEntry? TryGet(Guid entryId);
 }

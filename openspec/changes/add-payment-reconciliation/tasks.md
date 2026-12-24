@@ -33,7 +33,7 @@
 
 ## 2. ledger-api: listing and reporting status
 
-- [ ] 2.1 Add `status` to the `POST /entries` and `GET /entries/{id}` responses, and add
+- [x] 2.1 Add `status` to the `POST /entries` and `GET /entries/{id}` responses, and add
   `GET /entries?status=<status>&olderThanSeconds=<n>` returning each entry's ID, idempotency key and
   status (400 for an unknown status or a negative age). Add tests for the "Entries can be listed by
   status and age" and "Entry status is reported" scenarios. The age test lists with

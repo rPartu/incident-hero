@@ -48,6 +48,12 @@ public sealed class EfLedgerStore(LedgerDbContext context) : ILedgerStore
         return TryGet(entryId);
     }
 
+    public IReadOnlyList<LedgerEntry> List(EntryStatus status, DateTimeOffset createdBefore) =>
+        context.Entries.AsNoTracking()
+            .Where(e => e.Status == status && e.CreatedAtUtc < createdBefore)
+            .OrderBy(e => e.CreatedAtUtc)
+            .ToList();
+
     public IReadOnlyDictionary<string, long> GetBalances(string accountId) =>
         context.Entries
             .Where(e => e.AccountId == accountId && e.Status == EntryStatus.Completed)

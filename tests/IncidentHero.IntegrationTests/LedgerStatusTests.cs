@@ -147,4 +147,44 @@ public sealed class LedgerStatusTests(AppHostFixture fixture)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.False((await ledger.GetEntryAsync(entry.EntryId)).Settled);
     }
+
+    [Fact]
+    public async Task Listing_by_status_and_age_finds_only_old_enough_entries()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        var pending = await ledger.PostEntryAsync();
+        var completed = await ledger.PostEntryAsync();
+        await ledger.MoveEntryAsync(completed.EntryId, "Completed");
+
+        var anyAge = await ListAsync(ledger, "Pending", olderThanSeconds: 0);
+        var anHourOld = await ListAsync(ledger, "Pending", olderThanSeconds: 3600);
+
+        var listed = Assert.Single(anyAge, e => e.EntryId == pending.EntryId);
+        Assert.Equal("Pending", listed.Status);
+        Assert.False(string.IsNullOrEmpty(listed.IdempotencyKey));
+        Assert.DoesNotContain(anyAge, e => e.EntryId == completed.EntryId);
+        Assert.DoesNotContain(anHourOld, e => e.EntryId == pending.EntryId);
+    }
+
+    [Theory]
+    [InlineData("status=Pending&olderThanSeconds=-1")]
+    [InlineData("status=Lost&olderThanSeconds=0")]
+    public async Task Listing_with_a_negative_age_or_unknown_status_is_rejected(string query)
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+
+        using var response = await ledger.GetAsync($"/entries?{query}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private static async Task<EntrySummary[]> ListAsync(HttpClient ledger, string status, int olderThanSeconds)
+    {
+        var entries = await ledger.GetFromJsonAsync<EntrySummary[]>(
+            $"/entries?status={status}&olderThanSeconds={olderThanSeconds}", TestContext.Current.CancellationToken);
+        Assert.NotNull(entries);
+        return entries;
+    }
+
+    private sealed record EntrySummary(Guid EntryId, string IdempotencyKey, string Status);
 }
