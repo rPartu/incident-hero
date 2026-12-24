@@ -24,6 +24,6 @@ internal static class ScenarioFolders
         var result = Git.Run(AppContext.BaseDirectory, "rev-parse", "--show-toplevel");
         return result.Succeeded
             ? result.Output
-            : throw new InvalidOperationException($"The tests must run inside the repository: {result.Output}");
+            : throw new InvalidOperationException($"The tests must run inside the repository: {result.Message}");
     }
 }

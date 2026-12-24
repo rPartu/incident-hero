@@ -7,9 +7,11 @@ namespace ScenarioHarness;
 // the tests check the same set of triggers the harness runs.
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddScenarioHarness(this IServiceCollection services, string repoRoot)
+    // lab defaults to the dev lab's settings; tests pass their own.
+    public static IServiceCollection AddScenarioHarness(this IServiceCollection services, string repoRoot, LabSettings? lab = null)
     {
         services.AddSingleton(new HarnessPaths(repoRoot));
+        services.AddSingleton(lab ?? LabSettings.Default);
         services.AddSingleton<Workspace>();
         services.AddSingleton<TriggerCommand>();
 

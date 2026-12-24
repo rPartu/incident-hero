@@ -8,7 +8,7 @@
 
 ## 2. Harness: running docker, the volume name, the Postgres trigger
 
-- [ ] 2.1 Extract `Git.Run`'s process code into `ExternalCommand.Run(program, workingDirectory, arguments, standardInput?)`, which still reads stderr alongside stdout and writes the optional input to stdin. `Git.Run` keeps its signature and calls it. Add `LabSettings(string LedgerVolume)` with `LabSettings.Default` (`incident-hero-ledgerdb-data`, with a comment pointing at `AppHost.cs`). Register it in `AddScenarioHarness`, with an optional parameter so tests can pass their own. Add a test in `ScenarioHarness.Tests` that reads `src/IncidentHero.AppHost/AppHost.cs` and fails if it doesn't contain `WithDataVolume("<LabSettings.Default.LedgerVolume>")`. Verify:
+- [x] 2.1 Extract `Git.Run`'s process code into `ExternalCommand.Run(program, workingDirectory, arguments, standardInput?)`, which still reads stderr alongside stdout and writes the optional input to stdin. `Git.Run` keeps its signature and calls it. Add `LabSettings(string LedgerVolume)` with `LabSettings.Default` (`incident-hero-ledgerdb-data`, with a comment pointing at `AppHost.cs`). Register it in `AddScenarioHarness`, with an optional parameter so tests can pass their own. Add a test in `ScenarioHarness.Tests` that reads `src/IncidentHero.AppHost/AppHost.cs` and fails if it doesn't contain `WithDataVolume("<LabSettings.Default.LedgerVolume>")`. Verify:
   - every existing `ScenarioHarness.Tests` test passes;
   - the new test fails when the default name is changed, and passes again once it's reverted.
 - [ ] 2.2 Add `PostgresTrigger : ITrigger` (`FileName => "seed.sql"`) as decision 3 describes:

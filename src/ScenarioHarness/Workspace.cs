@@ -160,6 +160,6 @@ public sealed class Workspace(HarnessPaths paths)
     private static string RunGit(string workingDirectory, string failure, params string[] arguments)
     {
         var result = Git.Run(workingDirectory, arguments);
-        return result.Succeeded ? result.Output : throw new HarnessException($"{failure}: {result.Output}");
+        return result.Succeeded ? result.Output : throw new HarnessException($"{failure}: {result.Message}");
     }
 }
