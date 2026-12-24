@@ -51,7 +51,7 @@ update is shorter than either.
 - `POST /entries/{id}/status` with `{ "status": "Completed" }` (or `Voiding`, `Voided`) does a move.
   One endpoint keeps the allowed moves in one place, `Pending → Completed`,
   `Pending → Voiding` and `Voiding → Voided`, instead of three endpoints with one rule each.
-- `GET /entries?status=Pending&olderThanSeconds=60` lists entries for the reconciler.
+- `GET /entries?status=Pending&olderThanSeconds=90` lists entries for the reconciler.
 - `GET /entries/{id}` adds `status` next to `settled`.
 
 ### payments-api's flow
@@ -71,13 +71,14 @@ tell whether the payment was authorised, and the reconciler already covers every
 ### The reconciler is a `BackgroundService` in payments-api
 It runs every `Reconciliation:Interval` (default 10 s) on a `PeriodicTimer`. Each run:
 1. lists `Voiding` entries and `Pending` entries older than `Reconciliation:PendingCutoff`
-   (default 60 s);
+   (default 90 s);
 2. for each pending one, moves it to `Voiding`. A 409 means a retry completed it first, so it is
    skipped;
 3. for each `Voiding` entry, calls the provider's void, then moves the entry to `Voided`. If the
    void fails, the entry stays `Voiding` for the next run.
 
-The cut-off is 60 s rather than "tens of seconds" because a request can take up to about 63 s
+The cut-off is 90 s rather than "tens of seconds" because a request can take up to about 63 s,
+and 90 s leaves a margin above that
 (see Context). A shorter cut-off would still be safe, because the claim makes the request's own
 completion fail with 409, but it would cancel payments that were about to succeed.
 
@@ -130,7 +131,7 @@ filters by age itself, so one call serves both.
   trigger posts with the default priority overrides them, and deleting it brings the default back.
 
 ## Risks / Trade-offs
-- [The reconciler voids a payment the client still hopes will succeed] → the 60 s cut-off is beyond
+- [The reconciler voids a payment the client still hopes will succeed] → the 90 s cut-off is beyond
   the longest request; a client retrying after that gets a clear 409 asking for a new key.
 - [The reconciler stops, and pending entries pile up] → the gauge shows it in Grafana. Alerts are
   out of scope.
