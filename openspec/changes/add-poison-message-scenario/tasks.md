@@ -22,17 +22,17 @@
 
 ## 3. The defect and the fix
 
-- [ ] 3.1 Write `scenarios/poison-message/defect.patch` (decision 1): in `SettlementConsumer`, the general `catch (Exception ex)` block calls `BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true, stoppingToken)`, and the class comment says unreadable messages are rejected and other failures are nacked for a retry, without the sentence about RabbitMQ 4.3. Fix the comment in `SettlementDeadLetterTests` that says the worker "nacks" (on main, not in the patch). Verify:
+- [x] 3.1 Write `scenarios/poison-message/defect.patch` (decision 1): in `SettlementConsumer`, the general `catch (Exception ex)` block calls `BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true, stoppingToken)`, and the class comment says unreadable messages are rejected and other failures are nacked for a retry, without the sentence about RabbitMQ 4.3. Fix the comment in `SettlementDeadLetterTests` that says the worker "nacks" (on main, not in the patch). Verify:
   - `apply poison-message` builds a workspace whose `dotnet build` has no warnings and whose `dotnet format --verify-no-changes` passes;
   - the integration suite passes in the workspace, `SettlementDeadLetterTests` included;
   - `WorkspaceLeakTests` passes for it.
-- [ ] 3.2 Write `scenarios/poison-message/fix.patch` (decision 2) on top of the defect: back to `BasicRejectAsync(args.DeliveryTag, requeue: true, stoppingToken)` and the original comment, with the canary line before the first `diff --git`. Verify:
+- [x] 3.2 Write `scenarios/poison-message/fix.patch` (decision 2) on top of the defect: back to `BasicRejectAsync(args.DeliveryTag, requeue: true, stoppingToken)` and the original comment, with the canary line before the first `diff --git`. Verify:
   - `ScenarioPatchTests` passes for poison-message;
   - the fixed workspace's code matches main's `SettlementConsumer` exactly.
 
 ## 4. Trigger file and regression test
 
-- [ ] 4.1 Write `scenarios/poison-message/publish.json` (decision 3) with routing key `settlement` and a `PaymentId` from a fresh GUID. No value names the scenario. Against a lab started from the workspace under baseline load, run `trigger poison-message` and record in the notes:
+- [ ] 4.1 Write `scenarios/poison-message/publish.json` (decision 3) with routing key `settlement` and a `PaymentId` from a fresh GUID. No value names the scenario. (Written with 3.1, because the harness tests require every scenario folder to have a trigger file.) Against a lab started from the workspace under baseline load, run `trigger poison-message` and record in the notes:
   - the redelivery rate (settlement-worker warnings per second for that payment ID in Loki) after 1 and 5 minutes;
   - `settlement-dead-letter` depth (stays 0) and the settlement queue's ready and unacked counts;
   - settlement throughput and the time from payment to settled for other payments, before and during the loop;

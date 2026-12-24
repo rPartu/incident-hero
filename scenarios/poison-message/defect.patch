@@ -1,0 +1,26 @@
+diff --git a/src/SettlementWorker/Messaging/SettlementConsumer.cs b/src/SettlementWorker/Messaging/SettlementConsumer.cs
+index 85ac3e7..7becc0b 100644
+--- a/src/SettlementWorker/Messaging/SettlementConsumer.cs
++++ b/src/SettlementWorker/Messaging/SettlementConsumer.cs
+@@ -6,9 +6,9 @@
+ namespace SettlementWorker.Messaging;
+ 
+ // Consumes PaymentAccepted events and settles them through ledger-api. Acks only after settlement
+-// succeeds; any failure rejects with requeue, which is how a poison message loops until it hits the
+-// queue's delivery limit and moves to the dead-letter queue. This must be basic.reject rather than
+-// basic.nack: since RabbitMQ 4.3, a same-consumer nack-requeue no longer counts toward the limit.
++// succeeds. A message that can't be read is rejected: it is bad and will never succeed, so it is
++// redelivered until it hits the queue's delivery limit and moves to the dead-letter queue. Any other
++// failure is nacked with requeue, so the message is retried once ledger-api can settle it.
+ public sealed class SettlementConsumer(IConnection connection, LedgerClient ledger, ILogger<SettlementConsumer> logger)
+     : BackgroundService
+ {
+@@ -38,7 +38,7 @@ protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+             catch (Exception ex)
+             {
+                 logger.LogWarning(ex, "Failed to settle delivery {DeliveryTag} (redelivered: {Redelivered}); it will be redelivered", args.DeliveryTag, args.Redelivered);
+-                await channel.BasicRejectAsync(args.DeliveryTag, requeue: true, stoppingToken);
++                await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true, stoppingToken);
+             }
+         };
+ 
