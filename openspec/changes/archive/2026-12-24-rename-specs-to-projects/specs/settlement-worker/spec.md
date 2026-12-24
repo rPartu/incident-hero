@@ -1,11 +1,11 @@
-# settlement Specification
+# Spec Delta
 
 ## Purpose
 
 Settles accepted payments asynchronously from a message queue, and keeps messages that cannot be
 processed out of the way without losing them.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Payments are settled asynchronously
 settlement-worker SHALL settle each accepted payment from a message queue.

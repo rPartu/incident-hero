@@ -1,11 +1,11 @@
-# quality-gates Specification
+# Spec Delta
 
 ## Purpose
 
 Defines the build, style and test checks every change to the repo must pass, locally and in CI.
 The agent's pull requests are later judged by the same gates.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Warnings fail the build
 The build SHALL fail on any compiler or analyser warning in any project.

@@ -1,4 +1,4 @@
-# load-generation Specification
+# load-generator Specification
 
 ## Purpose
 

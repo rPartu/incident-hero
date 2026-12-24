@@ -1,11 +1,11 @@
-# payments Specification
+# Spec Delta
 
 ## Purpose
 
 Accepts payment requests from clients and makes sure each accepted payment is recorded in the
 ledger before the client is told it succeeded.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Payment accepted only after the ledger records it
 payments-api SHALL respond with success to a valid payment only after ledger-api has recorded a

@@ -1,4 +1,4 @@
-# telemetry Specification
+# infrastructure/telemetry Specification
 
 ## Purpose
 
