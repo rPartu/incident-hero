@@ -34,7 +34,7 @@
 
 ## 4. The defect and the fix
 
-- [ ] 4.1 Write `scenarios/missing-index/defect.patch` (decision 1). In a scratch copy built with `Workspace.Build` from a placeholder patch:
+- [x] 4.1 Write `scenarios/missing-index/defect.patch` (decision 1). In a scratch copy built with `Workspace.Build` from a placeholder patch:
   - remove `HasIndex(e => e.IdempotencyKey).IsUnique()` from `LedgerDbContext`;
   - run `dotnet ef migrations add RemoveRedundantEntryIndex` through the local tool;
   - leave `GetOrAdd`'s comment alone;
@@ -44,7 +44,7 @@
   - `apply missing-index` builds a workspace whose `dotnet build` has no warnings;
   - the lab starts from it on an existing dev volume, and `\d entries` in `psql` shows no `IX_entries_IdempotencyKey`;
   - `WorkspaceLeakTests` passes for it.
-- [ ] 4.2 Write `scenarios/missing-index/fix.patch` (decision 2) on top of the defect:
+- [x] 4.2 Write `scenarios/missing-index/fix.patch` (decision 2) on top of the defect:
   - put `HasIndex(...).IsUnique()` back;
   - run `dotnet ef migrations add RestoreEntryIdempotencyIndex`;
   - before the generated `CreateIndex`, add one `migrationBuilder.Sql(...)` that deletes duplicates per `IdempotencyKey`, keeping a settled row if there is one, otherwise the latest by `CreatedAtUtc` then `Id`;
