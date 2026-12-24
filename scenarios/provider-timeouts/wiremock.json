@@ -1,0 +1,13 @@
+{
+  "Guid": "7a1d3c52-0d6b-4f0e-9f61-5c2b9e0a7001",
+  "Priority": 1,
+  "Request": {
+    "Path": "/authorize",
+    "Methods": [ "POST" ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "BodyAsJson": { "authorized": true },
+    "Delay": 10000
+  }
+}

@@ -1,17 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Integration tests: they run against the whole lab, started through the AppHost, so they need
+       Docker. Classes that change the stubbed provider get a lab of their own; the rest share one
+       (Support/SharedLab.cs). Shared helpers for talking to the lab are in Support/. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- xUnit v3 test projects are executables that run their own tests. -->
+    <OutputType>Exe</OutputType>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="RabbitMQ.Client" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +26,7 @@
     <Using Include="System.Net.Http.Json" />
     <Using Include="Aspire.Hosting.Testing" />
     <Using Include="Xunit" />
+    <Using Include="IncidentHero.IntegrationTests.Support" />
   </ItemGroup>
 
 </Project>

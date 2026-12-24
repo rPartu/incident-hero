@@ -65,6 +65,11 @@ rules:
     - Each change is a minimum deployable unit - after it, the lab still runs end to end and one manual check proves the new behaviour
     - State what is out of scope for the change
     - Say which part of the headline claim the change moves or protects
+    - Capabilities map to projects - name each capability after the service or project it describes (e.g. payments-api), not after a feature; behaviour that spans services goes under infrastructure/<area>
+  specs:
+    - One spec per project at openspec/specs/<project>/spec.md, named after the service or project
+    - Split a project into openspec/specs/<project>/<area>/spec.md only once its spec passes about 10 requirements
+    - Cross-cutting behaviour that belongs to no single service (for example telemetry, quality gates) goes under openspec/specs/infrastructure/<area>/spec.md
   design:
     - Always create design.md, even for small changes - understanding the mechanics is a goal of this project
     - Include an "Under the hood" section explaining what the frameworks and tools do for the author, after Decisions

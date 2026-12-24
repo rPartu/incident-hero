@@ -22,14 +22,22 @@ public sealed class SettlementConsumer(IConnection connection, LedgerClient ledg
             try
             {
                 var message = JsonSerializer.Deserialize<PaymentAccepted>(args.Body.Span)
-                    ?? throw new InvalidOperationException("Empty PaymentAccepted message.");
+                    ?? throw new JsonException("Empty PaymentAccepted message.");
 
                 await ledger.SettleAsync(message.PaymentId, stoppingToken);
+                logger.LogInformation("Payment {PaymentId} settled", message.PaymentId);
                 await channel.BasicAckAsync(args.DeliveryTag, multiple: false, stoppingToken);
+            }
+            catch (JsonException ex)
+            {
+                // A message that can't be read will never succeed: it is redelivered until RabbitMQ
+                // dead-letters it. Logged as an error so it isn't mistaken for a ledger outage.
+                logger.LogError(ex, "Unreadable PaymentAccepted message in delivery {DeliveryTag}; it will be redelivered until it is dead-lettered", args.DeliveryTag);
+                await channel.BasicRejectAsync(args.DeliveryTag, requeue: true, stoppingToken);
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "Failed to settle delivery {DeliveryTag}; it will be redelivered", args.DeliveryTag);
+                logger.LogWarning(ex, "Failed to settle delivery {DeliveryTag} (redelivered: {Redelivered}); it will be redelivered", args.DeliveryTag, args.Redelivered);
                 await channel.BasicRejectAsync(args.DeliveryTag, requeue: true, stoppingToken);
             }
         };
