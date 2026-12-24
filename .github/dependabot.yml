@@ -4,6 +4,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Aspire packages ship together, so they are updated together in one pull request.
+    groups:
+      aspire:
+        patterns:
+          - "Aspire.*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
