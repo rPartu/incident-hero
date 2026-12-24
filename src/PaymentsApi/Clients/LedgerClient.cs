@@ -6,9 +6,10 @@ namespace PaymentsApi.Clients;
 // ServiceDefaults adds the standard resilience handler (timeouts, retries, circuit breaker).
 public sealed class LedgerClient(HttpClient http)
 {
-    // Records an entry and returns its ID, or null when ledger-api says the idempotency key was
-    // already used for a different entry (409). Any other failure throws.
-    public async Task<Guid?> RecordEntryAsync(
+    // Records a pending entry and returns the entry stored under the key: the new one, or the one
+    // an earlier attempt recorded, with its current status. Returns null when ledger-api says the
+    // idempotency key was already used for a different entry (409). Any other failure throws.
+    public async Task<RecordedEntry?> RecordEntryAsync(
         string idempotencyKey, string accountId, long amountMinor, string currency, CancellationToken cancellationToken)
     {
         var request = new LedgerEntryRequest(idempotencyKey, accountId, amountMinor, currency);
@@ -21,8 +22,7 @@ public sealed class LedgerClient(HttpClient http)
 
         response.EnsureSuccessStatusCode();
 
-        var entry = await response.Content.ReadFromJsonAsync<LedgerEntryResponse>(cancellationToken);
-        return entry!.EntryId;
+        return await response.Content.ReadFromJsonAsync<RecordedEntry>(cancellationToken);
     }
 
     // Moves the entry to a new status ("Completed", "Voiding" or "Voided"). Returns false when
@@ -42,6 +42,7 @@ public sealed class LedgerClient(HttpClient http)
     }
 
     private sealed record LedgerEntryRequest(string IdempotencyKey, string AccountId, long AmountMinor, string Currency);
-
-    private sealed record LedgerEntryResponse(Guid EntryId);
 }
+
+// Status is the entry's status name in ledger-api: Pending, Completed, Voiding or Voided.
+public sealed record RecordedEntry(Guid EntryId, string Status);

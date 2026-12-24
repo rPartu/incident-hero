@@ -47,6 +47,22 @@ public static class Payments
         return await response.ReadEntryAsync();
     }
 
+    // The entry recorded under an idempotency key, whatever its status, or null when there is none.
+    public static async Task<EntryResponse?> FindEntryAsync(this HttpClient ledger, string idempotencyKey)
+    {
+        foreach (var status in new[] { "Pending", "Completed", "Voiding", "Voided" })
+        {
+            var entries = await ledger.GetFromJsonAsync<EntrySummary[]>(
+                $"/entries?status={status}&olderThanSeconds=0", TestContext.Current.CancellationToken);
+            if (entries!.FirstOrDefault(e => e.IdempotencyKey == idempotencyKey) is { } found)
+            {
+                return await ledger.GetEntryAsync(found.EntryId);
+            }
+        }
+
+        return null;
+    }
+
     public static async Task<HttpStatusCode> MoveEntryAsync(this HttpClient ledger, Guid entryId, string status)
     {
         using var response = await ledger.PostAsJsonAsync(
@@ -67,3 +83,5 @@ public sealed record PaymentResponse(Guid PaymentId);
 public sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
 
 public sealed record EntryResponse(Guid EntryId, bool Settled, string Status);
+
+public sealed record EntrySummary(Guid EntryId, string IdempotencyKey, string Status);

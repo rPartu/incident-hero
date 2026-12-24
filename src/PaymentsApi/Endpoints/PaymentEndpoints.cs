@@ -10,9 +10,12 @@ namespace PaymentsApi.Endpoints;
 
 public static class PaymentEndpoints
 {
-    // Accepts a payment only after the payment provider has authorised it and ledger-api has recorded
-    // it. The client's Idempotency-Key is passed to both unchanged, so resubmitting the same payment returns the same payment ID instead
-    // of recording it twice. The payment ID is the ledger entry ID.
+    // Accepts a payment as a small saga: record a pending ledger entry, ask the provider to authorise
+    // it, then complete the entry. If any step after the first fails, the entry stays pending and the
+    // reconciler later voids it at the provider and in the ledger, so the books match the error the
+    // client was given. The client's Idempotency-Key is passed to the ledger and the provider
+    // unchanged, so resubmitting a payment reuses its entry instead of recording it twice. The
+    // payment ID is the ledger entry ID.
     public static void MapPaymentEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/payments", async (
@@ -24,45 +27,21 @@ public static class PaymentEndpoints
             ILogger<Program> logger,
             CancellationToken cancellationToken) =>
         {
+            RecordedEntry? entry;
             try
             {
-                await provider.AuthorizeAsync(
+                entry = await ledger.RecordEntryAsync(
                     idempotencyKey!, payment.AccountId!, payment.AmountMinor, payment.Currency!, cancellationToken);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
-            {
-                // HttpRequestException: the provider refused or is unreachable.
-                // ExecutionRejectedException: the resilience handler gave up (timeout or open circuit).
-                logger.LogError(ex, "Payment provider could not authorise payment for account {AccountId}", payment.AccountId);
-                return Results.Problem(
-                    statusCode: StatusCodes.Status502BadGateway,
-                    title: "Payment provider unavailable",
-                    detail: "The payment was not recorded because the payment provider did not authorise it.");
-            }
-
-            Guid? paymentId;
-            var completed = false;
-            try
-            {
-                paymentId = await ledger.RecordEntryAsync(
-                    idempotencyKey!, payment.AccountId!, payment.AmountMinor, payment.Currency!, cancellationToken);
-                if (paymentId is not null)
-                {
-                    completed = await ledger.MoveAsync(paymentId.Value, "Completed", cancellationToken);
-                }
             }
             catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
             {
                 // HttpRequestException: ledger-api unreachable or a non-success status.
                 // ExecutionRejectedException: the resilience handler gave up (timeout or open circuit).
                 logger.LogError(ex, "Ledger could not record payment for account {AccountId}", payment.AccountId);
-                return Results.Problem(
-                    statusCode: StatusCodes.Status502BadGateway,
-                    title: "Ledger unavailable",
-                    detail: "The payment was not recorded because ledger-api could not be reached.");
+                return LedgerUnavailable();
             }
 
-            if (paymentId is null)
+            if (entry is null)
             {
                 logger.LogWarning("Idempotency key {IdempotencyKey} reused for a different payment", idempotencyKey);
                 return Results.Problem(
@@ -71,22 +50,61 @@ public static class PaymentEndpoints
                     detail: $"Idempotency key '{idempotencyKey}' was already used for a different payment.");
             }
 
+            if (entry.Status is "Voiding" or "Voided")
+            {
+                logger.LogWarning("Payment {PaymentId} was retried after it was cancelled", entry.EntryId);
+                return PaymentCancelled(idempotencyKey!);
+            }
+
+            try
+            {
+                await provider.AuthorizeAsync(
+                    idempotencyKey!, payment.AccountId!, payment.AmountMinor, payment.Currency!, cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
+            {
+                logger.LogError(ex, "Payment provider could not authorise payment {PaymentId}", entry.EntryId);
+                return Results.Problem(
+                    statusCode: StatusCodes.Status502BadGateway,
+                    title: "Payment provider unavailable",
+                    detail: "The payment was not accepted because the payment provider did not authorise it.");
+            }
+
+            bool completed;
+            try
+            {
+                completed = await ledger.MoveAsync(entry.EntryId, "Completed", cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
+            {
+                logger.LogError(ex, "Ledger could not complete payment {PaymentId}", entry.EntryId);
+                return LedgerUnavailable();
+            }
+
             if (!completed)
             {
-                logger.LogWarning("Payment {PaymentId} was cancelled before it could complete", paymentId);
-                return Results.Problem(
-                    statusCode: StatusCodes.Status409Conflict,
-                    title: "Payment cancelled",
-                    detail: $"The payment with idempotency key '{idempotencyKey}' was cancelled. Send it again with a new key.");
+                // The reconciler claimed the entry while this request was still running.
+                logger.LogWarning("Payment {PaymentId} was cancelled before it could complete", entry.EntryId);
+                return PaymentCancelled(idempotencyKey!);
             }
 
             logger.LogInformation(
                 "Payment {PaymentId} recorded: {AmountMinor} {Currency} to account {AccountId}",
-                paymentId, payment.AmountMinor, payment.Currency, payment.AccountId);
+                entry.EntryId, payment.AmountMinor, payment.Currency, payment.AccountId);
 
-            await SettlementPublisher.PublishPaymentAcceptedAsync(connection, paymentId.Value, cancellationToken);
+            await SettlementPublisher.PublishPaymentAcceptedAsync(connection, entry.EntryId, cancellationToken);
 
-            return Results.Created((string?)null, new PaymentResponse(paymentId.Value));
+            return Results.Created((string?)null, new PaymentResponse(entry.EntryId));
         });
     }
+
+    private static IResult LedgerUnavailable() => Results.Problem(
+        statusCode: StatusCodes.Status502BadGateway,
+        title: "Ledger unavailable",
+        detail: "The payment was not accepted because ledger-api could not be reached.");
+
+    private static IResult PaymentCancelled(string idempotencyKey) => Results.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Payment cancelled",
+        detail: $"The payment with idempotency key '{idempotencyKey}' was cancelled. Send it again with a new key.");
 }

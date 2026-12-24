@@ -53,15 +53,15 @@
 
 ## 4. payments-api: pending first, then complete
 
-- [ ] 4.1 Reorder `POST /payments` as the design's "payments-api's flow" describes: write the
+- [x] 4.1 Reorder `POST /payments` as the design's "payments-api's flow" describes: write the
   pending entry, refuse with 409 ("payment was cancelled, use a new key") if the stored entry is
   `Voiding` or `Voided`, authorise, move to `Completed` (409 from the ledger → the same cancelled
   answer), then publish and answer 201. `LedgerClient.RecordEntryAsync` returns the stored
   status (added in group 2). Update the endpoint's comment. Add tests for the payments-api
   scenarios "Retry after an earlier attempt failed", "Ledger fails after authorisation" and "Retry
-  after the void". For the ledger failing only on the complete call, the test uses a
-  `DelegatingHandler` on the test lab's payments-api, or blocks the move through the ledger, and
-  the design's decision is noted in the test. Verify:
+  after the void". For the ledger failing only on the complete call, the test adds a
+  Postgres trigger that fails the move to `Completed` for its own key only (the integration tests
+  reference `Npgsql`, as the regression tests already do). Verify:
   - every existing payment test passes, unchanged;
   - the new tests pass, and the provider-timeouts regression test still passes on main.
 

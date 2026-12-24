@@ -185,6 +185,4 @@ public sealed class LedgerStatusTests(AppHostFixture fixture)
         Assert.NotNull(entries);
         return entries;
     }
-
-    private sealed record EntrySummary(Guid EntryId, string IdempotencyKey, string Status);
 }
