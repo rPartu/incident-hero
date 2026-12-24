@@ -40,7 +40,7 @@
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
 
     <!-- LedgerApi, PaymentsApi -->
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
 
     <!-- Lab tooling -->
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
