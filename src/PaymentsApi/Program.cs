@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.HttpLogging;
 using PaymentsApi.Clients;
 using PaymentsApi.Endpoints;
 using PaymentsApi.Messaging;
+using PaymentsApi.Reconciliation;
 using RabbitMQ.Client;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,6 +41,12 @@ builder.Services.AddHttpClient<ProviderClient>(client => client.BaseAddress = ne
         options.Retry.Delay = TimeSpan.FromMilliseconds(100);
     });
 #pragma warning restore EXTEXP0001
+
+// Voids payments that stopped partway; see Reconciler. Its gauge is exported with the other metrics.
+builder.Services.Configure<ReconciliationOptions>(builder.Configuration.GetSection("Reconciliation"));
+builder.Services.AddSingleton<ReconciliationMetrics>();
+builder.Services.AddHostedService<Reconciler>();
+builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(ReconciliationMetrics.MeterName));
 
 var app = builder.Build();
 

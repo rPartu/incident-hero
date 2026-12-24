@@ -17,6 +17,9 @@ public sealed class PaymentRecoveryTests(AppHostFixture fixture)
         var accountId = Payments.NewAccountId();
         var idempotencyKey = Guid.NewGuid().ToString();
 
+        // Once ledger-api has recorded an entry it has created the schema, so the trigger has a table.
+        await ledger.PostEntryAsync();
+
         // A Postgres trigger that fails only this payment's completion: ledger-api accepts the
         // pending entry, the provider authorises it, and the move to Completed then fails.
         await using var connection = new NpgsqlConnection(await fixture.App.GetConnectionStringAsync("ledgerdb", cancellationToken));
@@ -36,7 +39,12 @@ public sealed class PaymentRecoveryTests(AppHostFixture fixture)
         {
             using var response = await payments.SendAsync(Payments.Request(accountId, 600, idempotencyKey), cancellationToken);
 
-            Assert.True((int)response.StatusCode >= 500, $"Got {response.StatusCode}.");
+            // payments-api's retries of the failing ledger call outlast the test lab's 5 s cut-off,
+            // so the reconciler may claim the entry first, and the answer is then the 409 for a
+            // cancelled payment. With the lab's 90 s cut-off it is the 5xx. Either way, no success.
+            Assert.True(
+                (int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.Conflict,
+                $"Got {response.StatusCode}.");
             Assert.DoesNotContain("paymentId", await response.Content.ReadAsStringAsync(cancellationToken), StringComparison.OrdinalIgnoreCase);
         }
         finally

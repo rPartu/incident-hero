@@ -41,8 +41,18 @@ public sealed class LedgerClient(HttpClient http)
         return true;
     }
 
+    // Entries that have had the status for longer than the given age.
+    public async Task<IReadOnlyList<ListedEntry>> ListAsync(string status, TimeSpan olderThan, CancellationToken cancellationToken)
+    {
+        var entries = await http.GetFromJsonAsync<ListedEntry[]>(
+            $"/entries?status={status}&olderThanSeconds={(int)olderThan.TotalSeconds}", cancellationToken);
+        return entries!;
+    }
+
     private sealed record LedgerEntryRequest(string IdempotencyKey, string AccountId, long AmountMinor, string Currency);
 }
 
 // Status is the entry's status name in ledger-api: Pending, Completed, Voiding or Voided.
 public sealed record RecordedEntry(Guid EntryId, string Status);
+
+public sealed record ListedEntry(Guid EntryId, string IdempotencyKey, string Status);

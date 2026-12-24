@@ -67,14 +67,14 @@
 
 ## 5. The reconciler
 
-- [ ] 5.1 Add `Reconciler : BackgroundService` in payments-api with `ReconciliationOptions`
+- [x] 5.1 Add `Reconciler : BackgroundService` in payments-api with `ReconciliationOptions`
   (`Interval`, default 10 s; `PendingCutoff`, default 90 s) bound from the `Reconciliation`
   section. Each run creates a scope, lists `Pending` and `Voiding` entries, claims the pending ones
   older than the cut-off (`Pending → Voiding`, skipping a 409), voids each `Voiding` entry at the
   provider, then moves it to `Voided`. A failed void or move leaves the entry for the next run, and
   an exception in one entry doesn't stop the run. Verify `dotnet build` has no warnings and the lab
   starts with the reconciler logging nothing at baseline load.
-- [ ] 5.2 Set `Reconciliation__Interval` to 1 s and `Reconciliation__PendingCutoff` to 5 s for the
+- [x] 5.2 Set `Reconciliation__Interval` to 1 s and `Reconciliation__PendingCutoff` to 5 s for the
   test lab, through the testing builder's environment for payments-api; 5 s stays above the
   provider's 3 s budget, so in-flight test payments aren't voided. Add tests for the scenarios of
   "Payments left pending are voided" and "A failed void is retried": an orphan written straight to

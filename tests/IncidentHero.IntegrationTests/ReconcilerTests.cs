@@ -1,0 +1,82 @@
+namespace IncidentHero.IntegrationTests;
+
+// Leaves payments unfinished on purpose, by writing pending entries straight to ledger-api as if
+// payments-api had stopped after the provider authorised them, and checks the reconciler voids them
+// at the provider and in the ledger. The test lab runs the reconciler every second with a 5 s
+// cut-off (see AppHostFixture). This class gets its own AppHost, because one test makes the
+// provider's voids fail and that must not reach the other classes' labs.
+public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+{
+    private static readonly TimeSpan VoidDeadline = TimeSpan.FromSeconds(30);
+
+    [Fact]
+    public async Task An_entry_left_pending_is_voided_at_the_provider_and_in_the_ledger()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        using var settlementQueue = await SettlementQueueStats.CreateClientAsync(fixture);
+        var publishedBefore = await SettlementQueueStats.GetSteadyPublishedCountAsync(settlementQueue);
+        var accountId = Payments.NewAccountId();
+        var idempotencyKey = Guid.NewGuid().ToString();
+
+        var entry = await ledger.PostEntryAsync(accountId, 800, idempotencyKey);
+        await WaitForStatusAsync(ledger, entry.EntryId, "Voided");
+
+        Assert.Equal(1, await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey));
+        Assert.False((await ledger.GetBalanceAsync(accountId)).Balances.ContainsKey("GBP"));
+        Assert.False((await ledger.GetEntryAsync(entry.EntryId)).Settled);
+        Assert.Equal(publishedBefore, await SettlementQueueStats.GetSteadyPublishedCountAsync(settlementQueue));
+    }
+
+    [Fact]
+    public async Task A_recent_pending_entry_is_left_alone()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        var idempotencyKey = Guid.NewGuid().ToString();
+
+        var entry = await ledger.PostEntryAsync(idempotencyKey: idempotencyKey);
+        // Several reconciler runs, all well inside the 5 s cut-off.
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        Assert.Equal("Pending", (await ledger.GetEntryAsync(entry.EntryId)).Status);
+        Assert.Equal(0, await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey));
+    }
+
+    [Fact]
+    public async Task A_failed_void_is_retried_until_it_succeeds()
+    {
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        var idempotencyKey = Guid.NewGuid().ToString();
+
+        var mappingId = await ProviderAdmin.AddVoidMappingAsync(provider, statusCode: 500);
+        Guid entryId;
+        try
+        {
+            entryId = (await ledger.PostEntryAsync(idempotencyKey: idempotencyKey)).EntryId;
+            await Eventually.UntilAsync(
+                "the reconciler to try the void",
+                async () => await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey) > 0,
+                VoidDeadline);
+
+            Assert.Equal("Voiding", (await ledger.GetEntryAsync(entryId)).Status);
+        }
+        finally
+        {
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
+        }
+
+        var failedAttempts = await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey);
+        await WaitForStatusAsync(ledger, entryId, "Voided");
+        Assert.True(
+            await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey) > failedAttempts,
+            "The entry was voided without the provider receiving the void again.");
+    }
+
+    private static Task WaitForStatusAsync(HttpClient ledger, Guid entryId, string status) =>
+        Eventually.UntilAsync(
+            $"entry {entryId} to be {status}",
+            async () => (await ledger.GetEntryAsync(entryId)).Status == status,
+            VoidDeadline);
+}

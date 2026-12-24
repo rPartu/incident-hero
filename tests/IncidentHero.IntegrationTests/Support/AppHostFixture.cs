@@ -1,4 +1,5 @@
 using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
 
 namespace IncidentHero.IntegrationTests.Support;
 
@@ -13,6 +14,9 @@ public sealed class AppHostFixture : IAsyncLifetime
     // the tests rather than hanging them.
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
 
+    public static readonly TimeSpan ReconcilerInterval = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan ReconcilerPendingCutoff = TimeSpan.FromSeconds(5);
+
     public DistributedApplication App { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -20,6 +24,12 @@ public sealed class AppHostFixture : IAsyncLifetime
         // "Testing" tells AppHost.cs to skip the dev Postgres volume, so each run gets a fresh,
         // disposable one instead of growing the shared dev data forever.
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.IncidentHero_AppHost>(["--environment=Testing"]);
+
+        // The reconciler runs far more often than in the lab, so its tests don't wait 90 s. The
+        // cut-off stays above the provider's 3 s budget, so a payment still in flight is never voided.
+        appHost.CreateResourceBuilder<IResourceWithEnvironment>("payments-api")
+            .WithEnvironment("Reconciliation__Interval", ReconcilerInterval.ToString())
+            .WithEnvironment("Reconciliation__PendingCutoff", ReconcilerPendingCutoff.ToString());
         App = await appHost.BuildAsync().WaitAsync(StartTimeout);
         await App.StartAsync().WaitAsync(StartTimeout);
 
