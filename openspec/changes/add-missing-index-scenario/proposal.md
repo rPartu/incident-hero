@@ -15,9 +15,10 @@ Everything works on a small table, and requests slow down as the table grows.
     scan of the whole table. The defect is a new migration, not an edit to an old one, so it also
     lands on a lab whose ledger volume already exists, the way a real schema change would.
   - **Trigger:** seeds a large backlog of historical entries into the running lab's ledger
-    database, a few million rows, as after a data import. Under baseline load each lookup then
-    takes hundreds of milliseconds. ledger-api latency climbs, and payments-api's calls to the
-    ledger slow down and start to fail.
+    database, 2 million rows, as after a data import. Under baseline load each lookup then scans
+    the whole table, ledger-api p95 climbs from a few milliseconds to hundreds, and payments-api's
+    calls to the ledger slow down with it. With more rows, or longer, Postgres runs out of CPU and
+    payments start to fail.
   - **Reference fix:** a migration that removes any duplicate entries the defect let through,
     then puts the unique index back, with the model and snapshot to match. Without the cleanup the
     index can't be created on a lab that ran with the defect.

@@ -60,7 +60,7 @@
 
 ## 5. Trigger and regression test
 
-- [ ] 5.1 Write `scenarios/missing-index/seed.sql` (decision 3): `generate_series` rows with neutral values (`import-<n>` keys, `acc-<n mod 5000>` accounts, settled, spread over the past year), then `ANALYZE entries`. Tune the row count, starting at 3 million, against a lab started from the workspace under baseline load. The aim is ledger-api `POST /entries` p95 in the hundreds of milliseconds while the lab stays usable. Record the seed time, the row count and p95 before and after in the change's notes. Verify:
+- [x] 5.1 Write `scenarios/missing-index/seed.sql` (decision 3): `generate_series` rows with neutral values (`import-<n>` keys, `acc-<n mod 5000>` accounts, settled, spread over the past year), then `ANALYZE entries`. Tune the row count, starting at 3 million, against a lab started from the workspace under baseline load. The aim is ledger-api `POST /entries` p95 in the hundreds of milliseconds while the lab stays usable. Record the seed time, the row count and p95 before and after in the change's notes. Verify:
   - `trigger missing-index` reports success;
   - `SELECT count(*) FROM entries` shows the rows;
   - no value names the scenario;
