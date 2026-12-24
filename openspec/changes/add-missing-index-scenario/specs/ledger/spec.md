@@ -12,7 +12,7 @@ so recording an entry takes about the same time with millions of entries as with
   entries table
 
 #### Scenario: Steady load on a large ledger
-- **WHEN** the ledger holds 2 million entries and the lab runs under baseline load
+- **WHEN** the ledger holds 1.75 million entries and the lab runs under baseline load
 - **THEN** ledger-api's p95 latency for recording an entry stays within a few times its latency
   on an empty ledger
 

@@ -1,7 +1,7 @@
 -- Loads a year of settled historical entries into the ledger, as a data import would. The harness
 -- runs this with psql inside the lab's Postgres container (see PostgresTrigger). The values look like
 -- ordinary ledger data: the rows mustn't hint at what the investigator is looking for.
-\set rows 2000000
+\set rows 1750000
 
 INSERT INTO entries ("Id", "IdempotencyKey", "AccountId", "AmountMinor", "Currency", "CreatedAtUtc", "SettledAtUtc")
 SELECT gen_random_uuid(),

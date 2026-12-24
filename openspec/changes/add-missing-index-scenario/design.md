@@ -104,12 +104,13 @@ never reaches the harness or its output. (The first version of the plan assumed 
 trusts local connections; checking against the running lab showed it doesn't.) If no container matches, the trigger stops with the same "start the lab first" message
 as the WireMock trigger. If `psql` exits non-zero, the trigger stops with `psql`'s error output.
 
-`seed.sql` inserts 2 million rows with `generate_series`, then runs `ANALYZE entries`.
+`seed.sql` inserts 1.75 million rows with `generate_series`, then runs `ANALYZE entries`.
 Keys look like `import-<n>`, account IDs `acc-<n mod 5000>`, amounts and currencies are plausible,
 `CreatedAtUtc` is spread over the past year, and every row is settled. No value names the
 scenario. The row count was tuned against baseline load until p95 showed the symptom clearly
-without making the lab unusable. On a 4-core machine, 2 million rows gives a ledger p95 of 0.2 to
-0.5 s, and 3 million exhausts Postgres's CPU and then its connections (see notes.md).
+without making the lab unusable. On a 4-core machine, 1.75 million rows gives a ledger p95 of 0.3
+to 0.6 s. 2 million swung between 0.3 and 4 s from one run to the next, and 3 million exhausts
+Postgres's CPU and then its connections (see notes.md).
 
 To run `docker`, `Git.Run`'s process code becomes a small `ExternalCommand.Run(program,
 workingDirectory, arguments, standardInput?)`, and `Git.Run` keeps its signature and calls it.
@@ -231,7 +232,7 @@ It names no scenario, index or fix, and the leak test checks it like the other r
 
 ## Risks / Trade-offs
 - [The symptom is too weak or too strong on another machine. The fault is CPU-bound, and on 4
-  cores 2 million rows sits near the point where Postgres runs out of CPU.] → The answer key
+  cores 1.75 million rows sits near the point where Postgres runs out of CPU.] → The answer key
   states the measured numbers and the machine, says they scale with core count, and says to
   change the `\set rows` line in `seed.sql` if a machine falls over or shows too little.
 - [Seeding with the fix applied, so with the unique index, is slower] → That is fine. The

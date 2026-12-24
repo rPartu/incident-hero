@@ -9,7 +9,7 @@ configuration.
 
 #### Scenario: Trigger missing-index
 - **WHEN** the lab is running from the scenario workspace and the harness triggers missing-index
-- **THEN** the ledger holds 2 million more entries than before
+- **THEN** the ledger holds 1.75 million more entries than before
 - **AND** no lab service restarts
 
 #### Scenario: Database not running

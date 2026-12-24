@@ -178,7 +178,7 @@ it points to the planted fault. `apply` builds from the last commit, not from un
 prints which commit it used.
 
 Investigating doesn't need the answer key: [`runbooks/`](runbooks) holds general runbooks, such as
-[a slow dependency](runbooks/slow-dependency.md), which say what to look at and which queries tell
+[a slow dependency](runbooks/slow-dependency.md) and [a slow database](runbooks/slow-database.md), which say what to look at and which queries tell
 look-alike causes apart, without naming any scenario or its fix. They aren't in the workspace
 either: an investigator gets them separately, and later the agent gets them through a tool.
 

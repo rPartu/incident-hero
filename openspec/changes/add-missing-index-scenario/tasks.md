@@ -77,7 +77,7 @@
 
 ## 6. Answer key and runbook
 
-- [ ] 6.1 Write `scenarios/missing-index/answer-key.md` in the same shape as provider-timeouts', with its own canary. It covers:
+- [x] 6.1 Write `scenarios/missing-index/answer-key.md` in the same shape as provider-timeouts', with its own canary. It covers:
   - the symptoms and the numbers measured in 5.1;
   - where to look in Grafana, with the exact PromQL and TraceQL;
   - the root cause, including the side effects: double bookings, and the 500s ("Sequence contains more than one element") for any key that has duplicates;
@@ -88,7 +88,7 @@
   Verify:
   - every query in it returns the symptoms with the fault active;
   - the three canaries in the scenario's files differ.
-- [ ] 6.2 Write `runbooks/slow-database.md` (decision 7) with `<service>` parameters. It names no scenario, index or fix. Link it from the README's runbooks paragraph. Verify:
+- [x] 6.2 Write `runbooks/slow-database.md` (decision 7) with `<service>` parameters. It names no scenario, index or fix. Link it from the README's runbooks paragraph. Verify:
   - `WorkspaceLeakTests` passes;
   - each query returns the symptoms with missing-index triggered.
 
