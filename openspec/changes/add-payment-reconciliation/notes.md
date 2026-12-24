@@ -33,10 +33,14 @@ interval, 90 s cut-off), in a Linux cloud container with Docker.
 - **The test lab needs a short metric export interval.** Aspire sets `OTEL_METRIC_EXPORT_INTERVAL`
   to 1 s only in Development; under the "Testing" environment it is the SDK's default 60 s, so a
   gauge value that lasts a few seconds can be missed. `AppHostFixture` sets it for payments-api.
-- **A ledger failure on the complete call can outlast the test lab's 5 s cut-off.** The ledger
+- **A ledger failure on the complete call can outlast the test lab's 10 s cut-off.** The ledger
   client's standard resilience handler retries for up to about 30 s, so in the test lab the
   reconciler may claim the entry first, and the client then gets the 409 for a cancelled payment
   rather than the 5xx. Both are correct outcomes; the 90 s default avoids it in the lab.
+- **The test lab's cut-off is 10 s, not the 5 s the tasks first planned.** In the full suite, with
+  several labs sharing 4 cores, writing an entry, waiting 2 s and reading it back sometimes took
+  over 5 s, so "a recent pending entry is left alone" was no longer about a recent entry. The test
+  also skips itself, with the time it took, if its checks ever run past the cut-off.
 - **`LedgerIdempotencyTests` changed.** It posts straight to ledger-api, so it now completes its
   entry before checking the balance, as the MODIFIED requirement says.
 - **missing-index patches regenerated** with EF's tools, as the answer key describes. The fix's

@@ -2,7 +2,7 @@ namespace IncidentHero.IntegrationTests;
 
 // Leaves payments unfinished on purpose, by writing pending entries straight to ledger-api as if
 // payments-api had stopped after the provider authorised them, and checks the reconciler voids them
-// at the provider and in the ledger. The test lab runs the reconciler every second with a 5 s
+// at the provider and in the ledger. The test lab runs the reconciler every second with a 10 s
 // cut-off (see AppHostFixture). This class gets its own AppHost, because one test makes the
 // provider's voids fail and that must not reach the other classes' labs.
 public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
@@ -35,12 +35,19 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         var idempotencyKey = Guid.NewGuid().ToString();
 
+        // Started before the entry is written, so it never under-counts the entry's age.
+        var age = System.Diagnostics.Stopwatch.StartNew();
         var entry = await ledger.PostEntryAsync(idempotencyKey: idempotencyKey);
-        // Several reconciler runs, all well inside the 5 s cut-off.
+        // Several reconciler runs, inside the 10 s cut-off.
         await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
-        Assert.Equal("Pending", (await ledger.GetEntryAsync(entry.EntryId)).Status);
-        Assert.Equal(0, await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey));
+        var status = (await ledger.GetEntryAsync(entry.EntryId)).Status;
+        var voids = await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey);
+        // On a loaded machine the calls above can take long enough for the entry to pass the
+        // cut-off, and then voiding it is right; the check only holds while it is younger.
+        Assert.SkipWhen(age.Elapsed >= AppHostFixture.ReconcilerPendingCutoff, $"The checks took {age.Elapsed}, past the cut-off.");
+        Assert.Equal("Pending", status);
+        Assert.Equal(0, voids);
     }
 
     [Fact]

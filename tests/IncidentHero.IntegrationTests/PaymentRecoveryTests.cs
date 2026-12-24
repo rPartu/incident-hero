@@ -39,7 +39,7 @@ public sealed class PaymentRecoveryTests(AppHostFixture fixture)
         {
             using var response = await payments.SendAsync(Payments.Request(accountId, 600, idempotencyKey), cancellationToken);
 
-            // payments-api's retries of the failing ledger call outlast the test lab's 5 s cut-off,
+            // payments-api's retries of the failing ledger call outlast the test lab's 10 s cut-off,
             // so the reconciler may claim the entry first, and the answer is then the 409 for a
             // cancelled payment. With the lab's 90 s cut-off it is the 5xx. Either way, no success.
             Assert.True(

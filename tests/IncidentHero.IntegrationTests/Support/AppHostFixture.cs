@@ -15,7 +15,7 @@ public sealed class AppHostFixture : IAsyncLifetime
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(5);
 
     public static readonly TimeSpan ReconcilerInterval = TimeSpan.FromSeconds(1);
-    public static readonly TimeSpan ReconcilerPendingCutoff = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan ReconcilerPendingCutoff = TimeSpan.FromSeconds(10);
 
     public DistributedApplication App { get; private set; } = null!;
 
