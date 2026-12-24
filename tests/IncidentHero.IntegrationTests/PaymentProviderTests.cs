@@ -55,4 +55,32 @@ public sealed class PaymentProviderTests(AppHostFixture fixture) : IClassFixture
             await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
         }
     }
+
+    [Fact]
+    public async Task A_void_succeeds_by_default_and_an_error_mapping_makes_it_fail()
+    {
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+
+        using (var response = await provider.PostAsync("/void", content: null, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        var mappingId = await ProviderAdmin.AddVoidMappingAsync(provider, statusCode: 500);
+        try
+        {
+            using var response = await provider.PostAsync("/void", content: null, TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        }
+        finally
+        {
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
+        }
+
+        using (var response = await provider.PostAsync("/void", content: null, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
 }

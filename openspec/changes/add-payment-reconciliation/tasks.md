@@ -43,7 +43,7 @@
 
 ## 3. The provider's void
 
-- [ ] 3.1 Add a second default mapping in `AppHost.cs`: `POST /void` answering 200, at the same low
+- [x] 3.1 Add a second default mapping in `AppHost.cs`: `POST /void` answering 200, at the same low
   priority as `/authorize`. Add `ProviderClient.VoidAsync(idempotencyKey)`, sending the key in the
   `Idempotency-Key` header like `AuthorizeAsync`. Add an integration test that posts a
   higher-priority 500 mapping for `/void` through WireMock's admin API and checks that a void then
