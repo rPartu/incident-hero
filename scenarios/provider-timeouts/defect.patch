@@ -1,0 +1,28 @@
+diff --git a/src/PaymentsApi/Program.cs b/src/PaymentsApi/Program.cs
+index 7454ec8..67b58dc 100644
+--- a/src/PaymentsApi/Program.cs
++++ b/src/PaymentsApi/Program.cs
+@@ -28,16 +28,19 @@
+ 
+ // ServiceDefaults gives every client a resilience handler with shared options, so this client
+ // removes it before adding its own; otherwise the two pipelines stack and their retries multiply.
+-// The 100 ms retry delay lets all 3 attempts fit in the 3 s budget.
++// The provider can be slow, so give each attempt up to 10 s and the payment 60 s in all, with 5
++// retries, so a payment still goes through when the provider has a bad moment. The breaker's
++// sampling window has to be at least twice the attempt timeout, so it goes up to 120 s with it.
+ #pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
+ builder.Services.AddHttpClient<ProviderClient>(client => client.BaseAddress = new Uri("https+http://payment-provider"))
+     .RemoveAllResilienceHandlers()
+     .AddStandardResilienceHandler(options =>
+     {
+-        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(1);
+-        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(3);
+-        options.Retry.MaxRetryAttempts = 2;
++        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(10);
++        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(60);
++        options.Retry.MaxRetryAttempts = 5;
+         options.Retry.Delay = TimeSpan.FromMilliseconds(100);
++        options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+     });
+ #pragma warning restore EXTEXP0001
+ 

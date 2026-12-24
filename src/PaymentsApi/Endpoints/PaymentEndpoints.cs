@@ -10,19 +10,36 @@ namespace PaymentsApi.Endpoints;
 
 public static class PaymentEndpoints
 {
-    // Accepts a payment only after ledger-api has recorded it. The client's Idempotency-Key is passed
-    // to the ledger unchanged, so resubmitting the same payment returns the same payment ID instead
+    // Accepts a payment only after the payment provider has authorised it and ledger-api has recorded
+    // it. The client's Idempotency-Key is passed to both unchanged, so resubmitting the same payment returns the same payment ID instead
     // of recording it twice. The payment ID is the ledger entry ID.
     public static void MapPaymentEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/payments", async (
             [FromHeader(Name = "Idempotency-Key"), Required(ErrorMessage = "The Idempotency-Key header is required.")] string? idempotencyKey,
             PaymentRequest payment,
+            ProviderClient provider,
             LedgerClient ledger,
             IConnection connection,
             ILogger<Program> logger,
             CancellationToken cancellationToken) =>
         {
+            try
+            {
+                await provider.AuthorizeAsync(
+                    idempotencyKey!, payment.AccountId!, payment.AmountMinor, payment.Currency!, cancellationToken);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
+            {
+                // HttpRequestException: the provider refused or is unreachable.
+                // ExecutionRejectedException: the resilience handler gave up (timeout or open circuit).
+                logger.LogError(ex, "Payment provider could not authorise payment for account {AccountId}", payment.AccountId);
+                return Results.Problem(
+                    statusCode: StatusCodes.Status502BadGateway,
+                    title: "Payment provider unavailable",
+                    detail: "The payment was not recorded because the payment provider did not authorise it.");
+            }
+
             Guid? paymentId;
             try
             {

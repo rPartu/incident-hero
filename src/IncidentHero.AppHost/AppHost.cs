@@ -16,6 +16,54 @@ var ledgerDb = postgres.AddDatabase("ledgerdb");
 var rabbitMq = builder.AddRabbitMQ("rabbitmq")
     .WithManagementPlugin();
 
+// Grafana, Loki, Prometheus, Tempo and an OpenTelemetry collector in one container. The services
+// send their telemetry here instead of the Aspire dashboard (which still shows resource state, health
+// and console output), so the agent can query it by API.
+// Pinned to a version so an image upgrade can't silently change the collector config.
+// The bind mounts add a collector receiver that scrapes RabbitMQ's queue depth (see
+// grafana/otelcol-rabbitmq.yaml) and load one dashboard at startup (request rate, errors, latency
+// and queue depth).
+// Anonymous access as Admin means no login anywhere: fine because Aspire listens on port 3000 on
+// localhost only. Don't copy this to a host other people can reach.
+var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
+    .WithHttpEndpoint(port: 3000, targetPort: 3000, name: "grafana")
+    .WithEndpoint(targetPort: 4317, scheme: "http", name: "otlp")
+    .WithBindMount("../../grafana/otelcol-rabbitmq.yaml", "/otel-lgtm/otelcol-rabbitmq.yaml", isReadOnly: true)
+    .WithBindMount("../../grafana/dashboards.yaml", "/otel-lgtm/grafana/conf/provisioning/dashboards/incident-hero.yaml", isReadOnly: true)
+    .WithBindMount("../../grafana/dashboards", "/otel-lgtm/incident-hero-dashboards", isReadOnly: true)
+    .WithEnvironment("OTELCOL_EXTRA_ARGS", "--config=file:/otel-lgtm/otelcol-rabbitmq.yaml")
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ENABLED", "true")
+    .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
+    .WaitFor(rabbitMq);
+
+// Stand-in for a third-party payment provider. The port is fixed so tools outside the lab can change
+// its behaviour through WireMock's admin API; the default stub's low priority lets those mappings win.
+// Like a real third party, it sends no telemetry.
+const int providerPort = 9091;
+const int defaultStubPriority = 100;
+var provider = builder.AddWireMock("payment-provider", providerPort)
+    .WithImageTag("2.36.0")
+    .WithApiMappingBuilder(async api =>
+    {
+        api.Given(mapping => mapping
+            .WithPriority(defaultStubPriority)
+            .WithRequest(request => request.UsingPost().WithPath("/authorize"))
+            .WithResponse(response => response.WithStatusCode(200).WithBodyAsJson(new { authorized = true })));
+        await api.BuildAndPostAsync();
+    });
+
+// Overrides the OTLP endpoint Aspire sets for each project (its own dashboard). The collector
+// listens for gRPC on 4317, so the protocol is set to match.
+// The service waits for Grafana: a service that starts exporting before the collector is up can
+// lose its logs for good, which is what happens when the otel-lgtm image still has to be pulled
+// (on a fresh CI runner, for one).
+void SendTelemetryToGrafana<T>(IResourceBuilder<T> service) where T : IResourceWithEnvironment, IResourceWithWaitSupport
+{
+    service.WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", grafana.GetEndpoint("otlp"))
+        .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc")
+        .WaitFor(grafana);
+}
+
 // The resource names below become service.name in all telemetry. Recorded snapshots and lessons
 // depend on them, so don't rename them.
 var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.csproj")
@@ -24,14 +72,36 @@ var ledger = builder.AddDotnetProject("ledger-api", "../LedgerApi/LedgerApi.cspr
 
 // WithReference injects ledger-api's address into payments-api's configuration, which is what
 // service discovery resolves "https+http://ledger-api" from.
-builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
+var payments = builder.AddDotnetProject("payments-api", "../PaymentsApi/PaymentsApi.csproj")
+    .WithReference(ledger)
+    .WithReference(provider)
+    .WaitFor(provider)
+    .WithReference(rabbitMq)
+    .WaitFor(rabbitMq);
+
+var settlement = builder.AddDotnetProject("settlement-worker", "../SettlementWorker/SettlementWorker.csproj")
     .WithReference(ledger)
     .WithReference(rabbitMq)
     .WaitFor(rabbitMq);
 
-builder.AddDotnetProject("settlement-worker", "../SettlementWorker/SettlementWorker.csproj")
-    .WithReference(ledger)
-    .WithReference(rabbitMq)
-    .WaitFor(rabbitMq);
+SendTelemetryToGrafana(ledger);
+SendTelemetryToGrafana(payments);
+SendTelemetryToGrafana(settlement);
+
+// Steady payment traffic, so there is always a healthy baseline to compare a fault against.
+// Skipped in tests, which would otherwise get this traffic on top of their own.
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    const int paymentsPerSecond = 20;
+    const int accountCount = 50;
+
+    var loadGenerator = builder.AddDotnetProject("load-generator", "../LoadGenerator/LoadGenerator.csproj")
+        .WithReference(payments)
+        .WaitFor(payments)
+        .WithEnvironment("Load__PaymentsPerSecond", paymentsPerSecond.ToString())
+        .WithEnvironment("Load__AccountCount", accountCount.ToString());
+
+    SendTelemetryToGrafana(loadGenerator);
+}
 
 builder.Build().Run();
