@@ -65,7 +65,7 @@
   - `SELECT count(*) FROM entries` shows the rows;
   - no value names the scenario;
   - in Tempo, check whether ledger-api's DB spans carry the SQL text (`db.query.text`). Record the answer in the notes, and if it's missing, adjust the design's runbook decision and the answer key's evidence to the span name and the duration metric.
-- [ ] 5.2 Add `MissingIndexTests` to `tests/Scenarios.RegressionTests` (decision 5):
+- [x] 5.2 Add `MissingIndexTests` to `tests/Scenarios.RegressionTests` (decision 5):
   - canary on the first line, `[Trait("Scenario", "missing-index")]`, and its own `AppHostFixture`;
   - one `POST /entries`, then 100,000 rows through an `NpgsqlConnection` from `GetConnectionStringAsync("ledgerdb")`, then `ANALYZE`;
   - `EXPLAIN (FORMAT JSON)` of the lookup, asserting no `Seq Scan`/`Parallel Seq Scan` on `entries`, with the plan in the failure message.
