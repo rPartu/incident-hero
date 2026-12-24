@@ -8,11 +8,19 @@ public static class Docker
 
     // The names of the containers that mount the volume, stopped ones too when includeStopped is set.
     // Null when Docker can't be reached: not installed, or its daemon isn't running.
-    public static IReadOnlyList<string>? ContainersUsing(string volume, bool includeStopped)
+    public static IReadOnlyList<string>? ContainersUsing(string volume, bool includeStopped) =>
+        ContainerNames(includeStopped, $"volume={volume}");
+
+    // The names of the running containers that carry the label, given as key=value. Null when Docker
+    // can't be reached.
+    public static IReadOnlyList<string>? ContainersWithLabel(string label) =>
+        ContainerNames(includeStopped: false, $"label={label}");
+
+    private static IReadOnlyList<string>? ContainerNames(bool includeStopped, string filter)
     {
         string[] arguments = includeStopped
-            ? ["ps", "--all", "--filter", $"volume={volume}", "--format", "{{.Names}}"]
-            : ["ps", "--filter", $"volume={volume}", "--format", "{{.Names}}"];
+            ? ["ps", "--all", "--filter", filter, "--format", "{{.Names}}"]
+            : ["ps", "--filter", filter, "--format", "{{.Names}}"];
         try
         {
             var result = Run(arguments);

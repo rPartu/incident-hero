@@ -118,11 +118,10 @@ key goes in as `$1` rather than pasted into the script. `rabbitmqadmin` v2 (2.35
 `--help`) calls the management HTTP API on localhost inside the container, the same
 `POST /api/exchanges/%2F/amq.default/publish` the earlier plan expected.
 
-The API answers `{"routed": false}` when no queue matched. The trigger turns that into an error,
-so a typo in the routing key, or a lab whose services haven't declared the queue yet, fails
-loudly instead of saying "published". How `rabbitmqadmin` prints that answer is checked in the
-first task; if it doesn't expose it, the trigger checks the queue's message count before and
-after instead.
+The API answers `{"routed": false}` when no queue matched, and `rabbitmqadmin` prints
+"Message published but NOT routed" for it, with exit code 0 (checked in task 2.1, see notes.md).
+The trigger turns that into an error, so a typo in the routing key, or a lab whose services
+haven't declared the queue yet, fails loudly instead of saying "published".
 
 The fixed `PaymentId` is a random GUID chosen once and written into `publish.json`. No ledger
 entry can have it, because ledger-api generates entry IDs itself.
@@ -233,8 +232,6 @@ no scenario, no file and no fix.
   worker processes one message at a time, and the requeued message keeps coming back between them,
   so settlement may slow down. Either way it is part of the evidence, and the regression test only
   checks that a payment still settles within 60 s with the fix.
-- [`rabbitmqadmin` may not print `routed: false` clearly] → First task checks it; the fallback
-  is a queue message count before and after.
 - [An upgrade to RabbitMQ 4.5+ may change nack again] → The pin makes upgrades deliberate, and
   both the integration test and the regression test run on them.
 - [The defect's comment change makes the bug easy to spot by reading the consumer] → Accepted.
@@ -246,7 +243,3 @@ no scenario, no file and no fix.
 None for running systems. After this change, the dev lab's RabbitMQ image is `4.4.2-management`
 instead of the floating `4.4-management`, which today is the same image. Rollback is reverting
 the change.
-
-## Open Questions
-- How `rabbitmqadmin publish message` reports an unrouted message (decision 3). Settled in the
-  first task without changing the approach.

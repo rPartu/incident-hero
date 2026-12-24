@@ -9,8 +9,8 @@
 
 ## 2. Harness: the RabbitMQ trigger
 
-- [ ] 2.1 Check by hand, with the dev lab running, what `rabbitmqadmin --non-interactive publish message --routing-key settlement --payload-file -` prints inside the container for a routed message and for an unknown routing key, using the container's `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`. Record both outputs and the exit codes in the change's notes, and choose between parsing `routed` and the queue-count fallback (decision 3).
-- [ ] 2.2 Add `RabbitMqTrigger : ITrigger` (`FileName => "publish.json"`) as decision 3 describes:
+- [x] 2.1 Check by hand, with the dev lab running, what `rabbitmqadmin --non-interactive publish message --routing-key settlement --payload-file -` prints inside the container for a routed message and for an unknown routing key, using the container's `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`. Record both outputs and the exit codes in the change's notes, and choose between parsing `routed` and the queue-count fallback (decision 3).
+- [x] 2.2 Add `RabbitMqTrigger : ITrigger` (`FileName => "publish.json"`) as decision 3 describes:
   1. read `routingKey` and `payload` from the file with `System.Text.Json`, and fail with a clear message if either is missing;
   2. find the container with `docker ps --filter label=<LabSettings.BrokerLabel>`;
   3. pipe the payload's raw JSON to `docker exec -i <container> sh -c '...rabbitmqadmin...' sh <routingKey>`.
