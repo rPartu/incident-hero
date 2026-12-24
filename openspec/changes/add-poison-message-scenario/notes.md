@@ -84,3 +84,24 @@ Checked against a second defect lab run, triggered at 21:35:11 UTC, 5 minutes in
 - Tempo: `span.http.response.status_code=404` and `>=400` both find `deliver settlement` traces;
   a real settle's trace is rooted at load-generator's `POST`.
 - `rabbitmq-diagnostics -q server_version` prints 4.4.2.
+
+## 6.1 The proposal's Check, end to end (2026-12-24)
+
+1. `apply poison-message` (commit d122b5c), lab started from the workspace; after 3 minutes
+   payments-api 20/s and ledger-api 40/s.
+2. `trigger poison-message` at 21:46:58 UTC. Two minutes later: `settlement` 0 ready and 1 unacked,
+   `settlement-dead-letter` 0, ledger-api settle 404s at 220/s beside 20/s of 200s, and 13,177
+   "Failed to settle" warnings a minute, all `Redelivered` true.
+3. Applied `fix.patch` in the workspace, ran `dotnet build src/SettlementWorker` (0 warnings), and
+   restarted settlement-worker alone with
+   `aspire resource settlement-worker restart --project src/IncidentHero.AppHost` at 21:48:51,
+   leaving the broker running. The restart picks up the new build. The event was in
+   `settlement-dead-letter` by 21:48:58, `settlement` held nothing, and in the next 30 s there were
+   no "Failed to settle" warnings and 586 "settled" lines.
+4. Stopped the lab and ran `reset`: the workspace and the ledger volume were removed. A lab started
+   from main then served only 201s and 200s (20/s each), with both queues at 0, and
+   `SettlementConsumer` rejects in both paths.
+
+Full suite on main afterwards: `dotnet build` 0 warnings, `dotnet format --verify-no-changes`
+clean, `dotnet test` 54/54 (ScenarioHarness.Tests 33, IncidentHero.IntegrationTests 17,
+Scenarios.RegressionTests 4).

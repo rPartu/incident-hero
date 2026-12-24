@@ -202,8 +202,18 @@ workspace:
 git -C ../incident-hero-workspace apply "$PWD/scenarios/poison-message/fix.patch"
 ```
 
-Then restart settlement-worker alone from the Aspire dashboard. Within a few seconds the event is
-in `settlement-dead-letter` and the warnings stop.
+Then rebuild settlement-worker and restart it alone, from the Aspire dashboard or with the Aspire
+CLI, leaving the broker running:
+
+```bash
+dotnet build ../incident-hero-workspace/src/SettlementWorker
+```
+
+```bash
+aspire resource settlement-worker restart --project ../incident-hero-workspace/src/IncidentHero.AppHost
+```
+
+Within a few seconds the event is in `settlement-dead-letter` and the warnings stop.
 
 The loop writes about 190,000 log lines a minute, so stop the lab when done, then run
 `dotnet run --project src/ScenarioHarness -- reset`.

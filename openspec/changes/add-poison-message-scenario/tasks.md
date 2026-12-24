@@ -68,7 +68,7 @@
 
 ## 6. Verification
 
-- [ ] 6.1 Run the proposal's Check end to end and record the results in the change's notes:
+- [x] 6.1 Run the proposal's Check end to end and record the results in the change's notes:
   1. Run `apply poison-message`, start the lab from the workspace, and wait for steady load.
   2. Run `trigger poison-message`. `settlement-dead-letter` stays at 0 while settlement-worker's warnings and ledger-api's 404s for one payment ID climb by many a second, past 5 deliveries.
   3. Apply `fix.patch` in the workspace, run `dotnet build` on settlement-worker, and restart settlement-worker only from the Aspire dashboard, so the broker and its looping message stay. (If the dashboard's restart doesn't pick up the new build, note it and the way that works.) Within seconds the message is in `settlement-dead-letter` and the warnings stop.
