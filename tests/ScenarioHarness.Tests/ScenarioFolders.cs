@@ -10,7 +10,7 @@ internal static class ScenarioFolders
 
     // For tests that build workspaces but never reset: a lab no one runs, so nothing can reach the
     // dev lab's data.
-    public static readonly LabSettings UnusedLab = new($"incident-hero-test-{Guid.NewGuid():N}");
+    public static readonly LabSettings UnusedLab = new($"incident-hero-test-{Guid.NewGuid():N}", $"incident-hero.test={Guid.NewGuid():N}");
 
     public static TheoryData<string> All()
     {
