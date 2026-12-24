@@ -49,12 +49,12 @@ forever on 4.3 and later. The lab runs RabbitMQ 4.4.
   image ships (rabbitmqadmin v2, checked in the image's build history). It authenticates with the
   `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS` that Aspire gives the container, so the
   harness never handles the generated password, the same choice the Postgres trigger made.
-  Calling the API from the host instead would need the management port fixed and the password
+  Calling the API from the host instead would need a fixed management port and the password
   read out of Aspire.
-- **The dev lab's RabbitMQ gets a fixed management port**, outside the Testing environment like
-  the ledger volume, so the trigger can tell the dev lab's container apart from test labs' and a
-  human gets a stable management UI address. The design checks this against the alternatives
-  (an Aspire container label, or the image name alone).
+- **The dev lab's RabbitMQ container gets a label**, outside the Testing environment like the
+  ledger volume, so the trigger can tell the dev lab's container apart from test labs'. The
+  RabbitMQ image is also pinned to an exact version (`4.4.2`), as the provider image is, because
+  the scenario depends on RabbitMQ 4.3's nack behaviour and on the image shipping `rabbitmqadmin`.
 - **A general runbook for failing messages**, in `runbooks/`, written like the other two: how to
   read queue depth, redeliveries and the dead-letter queue in Grafana and RabbitMQ, and how to
   tell a message that fails from a consumer that is down or behind. It names no scenario and no
@@ -69,26 +69,25 @@ forever on 4.3 and later. The lab runs RabbitMQ 4.4.
 - `settlement-worker`: a well-formed message that fails to settle every time, such as one for a
   payment the ledger doesn't know, is dead-lettered after the delivery limit, not only a
   malformed one. This is the behaviour the regression test protects.
-- `scenario-harness/commands`: a trigger can publish a message to the lab's broker, and finds the
-  dev lab's broker by its fixed management port.
+- `scenario-harness/commands`: a trigger can publish a message to the dev lab's broker, and never
+  to a broker a test run started.
 
 ## Impact
 - New `scenarios/poison-message/` folder: `defect.patch`, `fix.patch`, `answer-key.md`,
   `publish.json`.
 - `src/ScenarioHarness`: one new trigger class and its registration, reusing the `Docker` helper
   the Postgres trigger added.
-- `src/IncidentHero.AppHost`: the fixed management port for the dev lab only.
+- `src/IncidentHero.AppHost`: the dev lab's container label, and the pinned RabbitMQ image.
 - `tests/Scenarios.RegressionTests`: the poison-message test. `tests/ScenarioHarness.Tests`: the
   patch-applies and leak checks pick up the new scenario on their own; the new trigger gets unit
   tests. The comment in `SettlementDeadLetterTests` that says the worker "nacks" is corrected to
   "rejects".
 - `runbooks/`: one new runbook. README: the poison-message row describes the symptom as a message
-  that keeps failing, not one that fills the dead-letter queue, and the management UI's address.
-- No change to the lab's code on `main` beyond the AppHost port. No new packages.
+  that keeps failing, not one that fills the dead-letter queue.
+- No change to the lab's services on `main`. No new packages.
 - The scenario depends on RabbitMQ 4.3 or later. Aspire's RabbitMQ integration defaults to the
-  floating `4.4` tag (4.4.2 today), so the regression test would pass with the defect if the image
-  ever went back to 4.2 or earlier; the design says whether to pin the tag in the AppHost, as the
-  provider image is pinned.
+  floating `4.4` tag; pinning `4.4.2` means an image change is a deliberate edit that the
+  regression test and the dead-letter integration test check.
 
 ## Check
 1. Run `apply poison-message`, start the lab from the workspace, and wait for steady load.
