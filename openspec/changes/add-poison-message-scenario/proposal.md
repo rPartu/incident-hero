@@ -66,12 +66,11 @@ forever on 4.3 and later. The lab runs RabbitMQ 4.4.
 - None.
 
 ### Modified Capabilities
-- `settlement`: a well-formed message that fails to settle every time, such as one for a payment
-  the ledger doesn't know, is dead-lettered after the delivery limit, not only a malformed one.
-  This is the behaviour the regression test protects.
-- `scenario-harness`: a trigger can publish a message to the lab's broker, and the dev lab's
-  broker has a fixed management port. The spec is already past 10 requirements; it is split in
-  the planned spec-renaming change, not here.
+- `settlement-worker`: a well-formed message that fails to settle every time, such as one for a
+  payment the ledger doesn't know, is dead-lettered after the delivery limit, not only a
+  malformed one. This is the behaviour the regression test protects.
+- `scenario-harness/commands`: a trigger can publish a message to the lab's broker, and finds the
+  dev lab's broker by its fixed management port.
 
 ## Impact
 - New `scenarios/poison-message/` folder: `defect.patch`, `fix.patch`, `answer-key.md`,
@@ -115,4 +114,3 @@ service with the most errors gets scored wrong.
   the collector already scrapes, plus logs and traces.
 - The consumer-lag scenario, which also lives in settlement (Phase 2).
 - Changing how payments-api publishes, or an outbox.
-- Splitting the `scenario-harness` spec.
