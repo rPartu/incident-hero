@@ -1,0 +1,8 @@
+# Tells Grafana to load every dashboard JSON file in grafana/dashboards (mounted by the AppHost).
+apiVersion: 1
+
+providers:
+  - name: incident-hero
+    type: file
+    options:
+      path: /otel-lgtm/incident-hero-dashboards

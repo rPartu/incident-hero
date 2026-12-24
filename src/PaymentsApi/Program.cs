@@ -12,8 +12,8 @@ builder.Services.AddValidation();
 builder.Services.AddOpenApi();
 builder.AddRabbitMQClient("rabbitmq");
 
-// Logs each request and response, bodies included, as one log record so they show up under
-// Structured logs in the Aspire dashboard. Fine for the local lab; not something to keep in production.
+// Logs each request and response, bodies included, as one log record so they show up as
+// log lines in Grafana. Fine for the local lab; not something to keep in production.
 builder.Services.AddHttpLogging(o =>
 {
     o.LoggingFields = HttpLoggingFields.RequestPropertiesAndHeaders | HttpLoggingFields.RequestBody
@@ -25,6 +25,21 @@ builder.Services.AddHttpLogging(o =>
 // "https+http://ledger-api" is a service discovery name, not a real host: it resolves to the
 // address the AppHost injects for ledger-api, preferring https.
 builder.Services.AddHttpClient<LedgerClient>(client => client.BaseAddress = new Uri("https+http://ledger-api"));
+
+// ServiceDefaults gives every client a resilience handler with shared options, so this client
+// removes it before adding its own; otherwise the two pipelines stack and their retries multiply.
+// The 100 ms retry delay lets all 3 attempts fit in the 3 s budget.
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
+builder.Services.AddHttpClient<ProviderClient>(client => client.BaseAddress = new Uri("https+http://payment-provider"))
+    .RemoveAllResilienceHandlers()
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(1);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(3);
+        options.Retry.MaxRetryAttempts = 2;
+        options.Retry.Delay = TimeSpan.FromMilliseconds(100);
+    });
+#pragma warning restore EXTEXP0001
 
 var app = builder.Build();
 

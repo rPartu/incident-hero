@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Scenario regression tests: one class per scenario, each failing with the scenario's defect and
+       passing with its fix. They are answer keys, so they are never copied into the workspace the
+       agent investigates. A grader adds this project to a copy of the workspace and runs one
+       scenario's tests, picked by their Scenario trait (see the README).
+       Like the integration tests they run against the whole lab, so they need Docker, and they
+       reuse the integration tests' Support/ helpers as linked source. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- xUnit v3 test projects are executables that run their own tests. -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <!-- For tests that check the ledger database directly, such as its query plans. -->
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="RabbitMQ.Client" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\IncidentHero.AppHost\IncidentHero.AppHost.csproj" />
+  </ItemGroup>
+
+  <!-- SharedLab is left out: each regression test class starts its own lab, so the shared lab's
+       collection would go unused here, which xUnit's analyser reports as an error. -->
+  <ItemGroup>
+    <Compile Include="..\IncidentHero.IntegrationTests\Support\**\*.cs"
+             Exclude="..\IncidentHero.IntegrationTests\Support\SharedLab.cs"
+             LinkBase="Support" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.Net" />
+    <Using Include="System.Net.Http.Json" />
+    <Using Include="Aspire.Hosting.Testing" />
+    <Using Include="Xunit" />
+    <Using Include="IncidentHero.IntegrationTests.Support" />
+  </ItemGroup>
+
+</Project>
