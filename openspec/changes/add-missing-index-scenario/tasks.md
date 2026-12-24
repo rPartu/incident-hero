@@ -2,7 +2,7 @@
 
 ## 1. Ledger behaviour on main
 
-- [ ] 1.1 Add the concurrent-retries test to `tests/IncidentHero.IntegrationTests`, as the design's decision 6 describes. Put it in the existing ledger test class if one fits, or in a new `LedgerIdempotencyTests` on the shared lab. It sends 20 `POST /entries` at once with one idempotency key, then checks that every response has the same entry ID and that the balance counts the amount once. Verify:
+- [x] 1.1 Add the concurrent-retries test to `tests/IncidentHero.IntegrationTests`, as the design's decision 6 describes. Put it in the existing ledger test class if one fits, or in a new `LedgerIdempotencyTests` on the shared lab. It sends 20 `POST /entries` at once with one idempotency key, then checks that every response has the same entry ID and that the balance counts the amount once. Verify:
   - it passes on main, 5 runs in a row;
   - `dotnet build` has no warnings.
 
