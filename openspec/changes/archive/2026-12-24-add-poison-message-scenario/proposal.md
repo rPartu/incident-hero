@@ -71,6 +71,7 @@ forever on 4.3 and later. The lab runs RabbitMQ 4.4.
   malformed one. This is the behaviour the regression test protects.
 - `scenario-harness/commands`: a trigger can publish a message to the dev lab's broker, and never
   to a broker a test run started.
+- `scenario-harness/packages`: poison-message joins the list of complete scenario packages.
 
 ## Impact
 - New `scenarios/poison-message/` folder: `defect.patch`, `fix.patch`, `answer-key.md`,
