@@ -51,7 +51,7 @@
 
 ## 5. Answer key, runbook and README
 
-- [ ] 5.1 Write `scenarios/poison-message/answer-key.md` in the same shape as the other two, with its own canary. It covers:
+- [x] 5.1 Write `scenarios/poison-message/answer-key.md` in the same shape as the other two, with its own canary. It covers:
   - the symptoms and the numbers measured in 4.1;
   - where to look in Grafana and the RabbitMQ management UI, with the exact LogQL and PromQL;
   - the root cause, the RabbitMQ 4.3 change behind it, and why the unreadable-message path still works;
@@ -62,7 +62,7 @@
   Verify:
   - every query in it returns the symptoms with the fault active;
   - the three canaries in the scenario's files differ.
-- [ ] 5.2 Write `runbooks/failing-messages.md` (decision 7) with `<queue>` and `<service>` parameters. It names no scenario, file or fix. Link it from the README's runbooks paragraph, and change the README's poison-message row to "One bad message keeps failing and is never set aside". Verify:
+- [x] 5.2 Write `runbooks/failing-messages.md` (decision 7) with `<queue>` and `<service>` parameters. It names no scenario, file or fix. Link it from the README's runbooks paragraph, and change the README's poison-message row to "One bad message keeps failing and is never set aside". Verify:
   - `WorkspaceLeakTests` passes;
   - each query returns the symptoms with poison-message triggered.
 

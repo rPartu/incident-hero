@@ -70,3 +70,17 @@ proxy.
 - In a grading copy of the workspace (the missing-index answer key's steps): with the defect it
   failed with "Waited 60 s for the event for an unknown payment to reach settlement-dead-letter,
   and it didn't happen." With `fix.patch` applied it passed in 30 s.
+
+## 5.1–5.2 Answer key and runbook queries (2026-12-24)
+
+Checked against a second defect lab run, triggered at 21:35:11 UTC, 5 minutes in:
+- dashboard: ledger-api request rate 311/s (payments-api 20/s), error rate 0 for both, p95 5 ms
+  and 24 ms, both queues' ready depth 0, `settlement` unacked 1;
+- ledger-api by route and status: 20/s `POST /entries` 201, 20/s settle 200, 271/s settle 404;
+- settlement-worker's calls to ledger-api: 20/s 200, 271/s 404;
+- Loki: 19,165 "Settle requested for unknown entry" lines a minute, all for the trigger's ID;
+  19,177 "Failed to settle" a minute, all `Redelivered` true; no error-level lines anywhere; about
+  189,000 log lines a minute across the lab;
+- Tempo: `span.http.response.status_code=404` and `>=400` both find `deliver settlement` traces;
+  a real settle's trace is rooted at load-generator's `POST`.
+- `rabbitmq-diagnostics -q server_version` prints 4.4.2.
