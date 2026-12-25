@@ -36,3 +36,17 @@ lab knows about it comes only from its callers.
 #### Scenario: Querying the provider's telemetry
 - **WHEN** payments have been authorised and Loki is queried for `{service_name="payment-provider"}`
 - **THEN** no log lines are returned
+
+### Requirement: The stubbed provider accepts voids
+The stubbed payment provider SHALL answer a void request for an idempotency key with success,
+whether or not it authorised a payment for that key, and SHALL be switchable to answer voids with a
+server error while the lab runs, without restarting the provider or any service.
+
+#### Scenario: Void a key
+- **WHEN** payments-api asks the provider to void the authorisation for a key
+- **THEN** the provider answers with success
+
+#### Scenario: Void errors switched on
+- **WHEN** a trigger switches the provider's void errors on
+- **THEN** each later void request gets a 5xx response
+- **AND** no lab service restarts

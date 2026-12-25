@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using LedgerApi.Data;
 using LedgerApi.Endpoints;
 using Microsoft.AspNetCore.HttpLogging;
@@ -9,6 +10,9 @@ builder.AddServiceDefaults();
 builder.Services.AddProblemDetails();
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
+
+// Entry statuses travel as their names ("Pending"), not as numbers.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // Logs each request and response, bodies included, as one log record so they show up as
 // log lines in Grafana. Fine for the local lab; not something to keep in production.

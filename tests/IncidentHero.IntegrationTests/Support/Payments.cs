@@ -35,6 +35,41 @@ public static class Payments
         return entry;
     }
 
+    // Posts an entry straight to ledger-api, as payments-api does before authorising a payment.
+    public static async Task<EntryResponse> PostEntryAsync(
+        this HttpClient ledger, string? accountId = null, long amountMinor = 500, string? idempotencyKey = null)
+    {
+        using var response = await ledger.PostAsJsonAsync(
+            "/entries",
+            new { idempotencyKey = idempotencyKey ?? Guid.NewGuid().ToString(), accountId = accountId ?? NewAccountId(), amountMinor, currency = "GBP" },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return await response.ReadEntryAsync();
+    }
+
+    // The entry recorded under an idempotency key, whatever its status, or null when there is none.
+    public static async Task<EntryResponse?> FindEntryAsync(this HttpClient ledger, string idempotencyKey)
+    {
+        foreach (var status in new[] { "Pending", "Completed", "Voiding", "Voided" })
+        {
+            var entries = await ledger.GetFromJsonAsync<EntrySummary[]>(
+                $"/entries?status={status}&olderThanSeconds=0", TestContext.Current.CancellationToken);
+            if (entries!.FirstOrDefault(e => e.IdempotencyKey == idempotencyKey) is { } found)
+            {
+                return await ledger.GetEntryAsync(found.EntryId);
+            }
+        }
+
+        return null;
+    }
+
+    public static async Task<HttpStatusCode> MoveEntryAsync(this HttpClient ledger, Guid entryId, string status)
+    {
+        using var response = await ledger.PostAsJsonAsync(
+            $"/entries/{entryId}/status", new { status }, TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
     public static async Task<EntryResponse> ReadEntryAsync(this HttpResponseMessage response)
     {
         var entry = await response.Content.ReadFromJsonAsync<EntryResponse>(TestContext.Current.CancellationToken);
@@ -47,4 +82,6 @@ public sealed record PaymentResponse(Guid PaymentId);
 
 public sealed record BalanceResponse(string AccountId, Dictionary<string, long> Balances);
 
-public sealed record EntryResponse(Guid EntryId, bool Settled);
+public sealed record EntryResponse(Guid EntryId, bool Settled, string Status);
+
+public sealed record EntrySummary(Guid EntryId, string IdempotencyKey, string Status);

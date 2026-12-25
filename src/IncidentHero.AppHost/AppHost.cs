@@ -60,6 +60,10 @@ var provider = builder.AddWireMock("payment-provider", providerPort)
             .WithPriority(defaultStubPriority)
             .WithRequest(request => request.UsingPost().WithPath("/authorize"))
             .WithResponse(response => response.WithStatusCode(200).WithBodyAsJson(new { authorized = true })));
+        api.Given(mapping => mapping
+            .WithPriority(defaultStubPriority)
+            .WithRequest(request => request.UsingPost().WithPath("/void"))
+            .WithResponse(response => response.WithStatusCode(200).WithBodyAsJson(new { voided = true })));
         await api.BuildAndPostAsync();
     });
 

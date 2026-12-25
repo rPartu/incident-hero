@@ -17,7 +17,7 @@ public sealed class MissingIndexTests(AppHostFixture fixture) : IClassFixture<Ap
 
     // The query EF Core sends for GetOrAdd's lookup, as recorded in ledger-api's traces.
     private const string Lookup = """
-        SELECT e."Id", e."AccountId", e."AmountMinor", e."CreatedAtUtc", e."Currency", e."IdempotencyKey", e."SettledAtUtc"
+        SELECT e."Id", e."AccountId", e."AmountMinor", e."CreatedAtUtc", e."Currency", e."IdempotencyKey", e."SettledAtUtc", e."Status"
         FROM entries AS e
         WHERE e."IdempotencyKey" = @key
         LIMIT 2
