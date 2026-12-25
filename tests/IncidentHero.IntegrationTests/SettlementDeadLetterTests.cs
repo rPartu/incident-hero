@@ -5,7 +5,7 @@ using RabbitMQ.Client.Exceptions;
 namespace IncidentHero.IntegrationTests;
 
 // Publishes a malformed message directly to the settlement queue and checks RabbitMQ's delivery
-// limit moves it to the dead-letter queue once settlement-worker's nacks exhaust the 5 retries.
+// limit moves it to the dead-letter queue once settlement-worker's rejects use up its 5 deliveries.
 // It uses the services' own topology rather than declaring one, so it tests what they declare.
 [Collection<SharedLab>]
 public sealed class SettlementDeadLetterTests(AppHostFixture fixture)

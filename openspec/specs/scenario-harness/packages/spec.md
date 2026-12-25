@@ -21,6 +21,11 @@ answer key. A scenario missing any of them is not a scenario.
 - **THEN** it has a defect patch, a trigger definition, a reference-fix patch and an answer key
 - **AND** a regression test for it exists in the scenario regression tests
 
+#### Scenario: Poison-message package
+- **WHEN** the poison-message scenario is inspected
+- **THEN** it has a defect patch, a trigger definition, a reference-fix patch and an answer key
+- **AND** a regression test for it exists in the scenario regression tests
+
 ### Requirement: The main code has no planted defects
 The code on the main branch SHALL contain no scenario defect. Defects exist only as patches, so
 the lab started from the main checkout is healthy and every test passes.

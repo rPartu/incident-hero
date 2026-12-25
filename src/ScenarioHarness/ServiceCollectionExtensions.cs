@@ -19,6 +19,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(WireMockTrigger.HttpClientName, client => client.BaseAddress = WireMockTrigger.AdminAddress);
         services.AddSingleton<ITrigger, WireMockTrigger>();
         services.AddSingleton<ITrigger, PostgresTrigger>();
+        services.AddSingleton<ITrigger, RabbitMqTrigger>();
 
         return services;
     }
