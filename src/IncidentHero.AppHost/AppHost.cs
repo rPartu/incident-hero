@@ -13,8 +13,19 @@ if (!builder.Environment.IsEnvironment("Testing"))
 
 var ledgerDb = postgres.AddDatabase("ledgerdb");
 
+// Pinned to a version, which WithManagementPlugin turns into the 4.4.2-management image. The
+// settlement queue's delivery limit depends on the version: since RabbitMQ 4.3 only a reject
+// counts toward it, not a nack.
 var rabbitMq = builder.AddRabbitMQ("rabbitmq")
+    .WithImageTag("4.4.2")
     .WithManagementPlugin();
+
+// A label on the dev lab's broker, so tools outside the lab can find its container: Aspire gives
+// containers random names, and test labs run the same image. Tests skip it, like the volume above.
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    rabbitMq.WithContainerRuntimeArgs("--label", "incident-hero.lab=dev");
+}
 
 // Grafana, Loki, Prometheus, Tempo and an OpenTelemetry collector in one container. The services
 // send their telemetry here instead of the Aspire dashboard (which still shows resource state, health

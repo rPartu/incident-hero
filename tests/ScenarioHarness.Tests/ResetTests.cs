@@ -9,7 +9,7 @@ namespace ScenarioHarness.Tests;
 public sealed class ResetTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("incident-hero-reset-").FullName;
-    private readonly LabSettings _lab = new($"incident-hero-test-{Guid.NewGuid():N}");
+    private readonly LabSettings _lab = LabSettings.Default with { LedgerVolume = $"incident-hero-test-{Guid.NewGuid():N}" };
 
     public void Dispose()
     {

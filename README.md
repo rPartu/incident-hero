@@ -21,7 +21,7 @@ Planned fault scenarios (the first three arrive in phase 0, the rest in phase 2)
 | --- | --- |
 | Provider timeouts | A third-party payment provider slows down and retries pile up |
 | Missing index | A query slows down after a schema change |
-| Poison message | One bad message keeps failing and fills the dead-letter queue |
+| Poison message | One bad message keeps failing and is never set aside |
 | Bad config rollout | A configuration change or feature flag starts causing errors |
 | Consumer lag | The settlement worker falls behind the queue |
 
@@ -178,7 +178,8 @@ it points to the planted fault. `apply` builds from the last commit, not from un
 prints which commit it used.
 
 Investigating doesn't need the answer key: [`runbooks/`](runbooks) holds general runbooks, such as
-[a slow dependency](runbooks/slow-dependency.md) and [a slow database](runbooks/slow-database.md), which say what to look at and which queries tell
+[a slow dependency](runbooks/slow-dependency.md), [a slow database](runbooks/slow-database.md) and
+[failing messages](runbooks/failing-messages.md), which say what to look at and which queries tell
 look-alike causes apart, without naming any scenario or its fix. They aren't in the workspace
 either: an investigator gets them separately, and later the agent gets them through a tool.
 

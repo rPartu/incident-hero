@@ -15,7 +15,7 @@ public sealed class PostgresTriggerTests : IDisposable
     public async Task Says_to_start_the_lab_when_no_container_uses_the_ledger_volume()
     {
         File.WriteAllText(_sqlFile, "SELECT 1;");
-        var trigger = new PostgresTrigger(new LabSettings($"incident-hero-test-{Guid.NewGuid():N}"));
+        var trigger = new PostgresTrigger(LabSettings.Default with { LedgerVolume = $"incident-hero-test-{Guid.NewGuid():N}" });
 
         var error = await Assert.ThrowsAsync<HarnessException>(() => trigger.TriggerAsync(_sqlFile, TestContext.Current.CancellationToken));
         Assert.Contains("The lab isn't running", error.Message);

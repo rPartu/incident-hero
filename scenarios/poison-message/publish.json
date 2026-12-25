@@ -1,0 +1,4 @@
+{
+  "routingKey": "settlement",
+  "payload": { "PaymentId": "f74a9c79-0b78-46ee-b023-60399a2109dc" }
+}
