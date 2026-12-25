@@ -37,13 +37,13 @@ public static class PaymentEndpoints
             {
                 // HttpRequestException: ledger-api unreachable or a non-success status.
                 // ExecutionRejectedException: the resilience handler gave up (timeout or open circuit).
-                logger.LogError(ex, "Ledger could not record payment for account {AccountId}", payment.AccountId);
+                logger.LogError(ex, "Ledger could not record payment for account {AccountId}", ForLog(payment.AccountId));
                 return LedgerUnavailable();
             }
 
             if (entry is null)
             {
-                logger.LogWarning("Idempotency key {IdempotencyKey} reused for a different payment", idempotencyKey);
+                logger.LogWarning("Idempotency key {IdempotencyKey} reused for a different payment", ForLog(idempotencyKey));
                 return Results.Problem(
                     statusCode: StatusCodes.Status409Conflict,
                     title: "Idempotency key already used",
@@ -90,13 +90,17 @@ public static class PaymentEndpoints
 
             logger.LogInformation(
                 "Payment {PaymentId} recorded: {AmountMinor} {Currency} to account {AccountId}",
-                entry.EntryId, payment.AmountMinor, payment.Currency, payment.AccountId);
+                entry.EntryId, payment.AmountMinor, ForLog(payment.Currency), ForLog(payment.AccountId));
 
             await SettlementPublisher.PublishPaymentAcceptedAsync(connection, entry.EntryId, cancellationToken);
 
             return Results.Created((string?)null, new PaymentResponse(entry.EntryId));
         });
     }
+
+    // Values the client sent, with line breaks removed, so a crafted value can't pass for a separate
+    // log line in a plain-text view of the logs.
+    private static string? ForLog(string? clientValue) => clientValue?.Replace("\r", "").Replace("\n", "");
 
     private static IResult LedgerUnavailable() => Results.Problem(
         statusCode: StatusCodes.Status502BadGateway,
