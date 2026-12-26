@@ -1,0 +1,91 @@
+## Purpose
+
+The incident agent's diagnosis: how it is run, what it may touch, the structured answer it gives
+and the record each run leaves, so every diagnosis can be graded against an answer key.
+
+## ADDED Requirements
+
+### Requirement: A diagnosis is run from the command line
+The agent SHALL run as a command-line tool from this repo, outside the lab, with a `diagnose`
+command that takes the incident window (how far back from now to look). It SHALL work the same
+whether the lab was started from this repo or from a scenario workspace.
+
+#### Scenario: Diagnosing a scenario lab
+- **GIVEN** a scenario has been applied and the lab started from the workspace
+- **WHEN** `diagnose --window 10m` is run from this repo
+- **THEN** the agent investigates the running lab's telemetry for the last 10 minutes and prints a diagnosis
+
+#### Scenario: No window given
+- **WHEN** `diagnose` is run without `--window`
+- **THEN** it uses a 10 minute window and says so in its output
+
+### Requirement: The agent only reads
+The agent SHALL only read telemetry. It SHALL NOT change the running lab, its services, its
+broker, its database or its stubbed provider, and SHALL NOT write to the workspace.
+
+#### Scenario: A diagnosis leaves the lab as it was
+- **WHEN** a diagnosis runs against a lab
+- **THEN** the only requests the agent sends to the lab are telemetry queries through Grafana
+
+### Requirement: The model is chosen in configuration
+The model name and the address of the model server SHALL come from configuration, never from code,
+and the default configuration SHALL use a free model running locally.
+
+#### Scenario: Switching models
+- **WHEN** the configured model name is changed and `diagnose` is run again
+- **THEN** the run uses the new model, and its run record names it, with no code change
+
+### Requirement: The diagnosis is structured
+A diagnosis SHALL name one component (a lab service, or a dependency seen only from a service such
+as the payment provider, the database or the broker), one category from a fixed list, a short
+mechanism, the evidence it rests on, and a confidence from 0 to 1. It SHALL be printed and saved
+as JSON.
+
+#### Scenario: A complete diagnosis
+- **WHEN** a diagnosis finishes
+- **THEN** the saved JSON has a component, a category from the list, a mechanism, at least one piece of evidence and a confidence
+
+#### Scenario: The model answers outside the format
+- **WHEN** the model's answer can't be read as a diagnosis, or names a category that isn't on the list
+- **THEN** the run is recorded as failed with the model's answer kept, and no diagnosis is saved
+
+### Requirement: Evidence is cited by the IDs the tools returned
+Each piece of evidence SHALL cite the ID of a row or trace that a tool returned during the run.
+After the run, every cited ID SHALL be checked against the run's tool output, and any ID no tool
+returned SHALL be flagged as invented.
+
+#### Scenario: Evidence the tools returned
+- **WHEN** a diagnosis cites only IDs that appear in its run's tool output
+- **THEN** the run record reports no invented evidence
+
+#### Scenario: Invented evidence
+- **WHEN** a diagnosis cites an ID that no tool returned in that run
+- **THEN** the run record lists that ID as invented, and the diagnosis is still saved
+
+### Requirement: Each run leaves a record
+Each run SHALL save, next to its diagnosis and outside the workspace, a record of the model, the
+window, every tool call with its arguments and output, the tokens used and the duration.
+
+#### Scenario: Reading a run back
+- **WHEN** a diagnosis has finished
+- **THEN** its run record holds every tool call in order with its full output, the model name, the token counts and how long the run took
+
+### Requirement: The agent's own telemetry stays out of the lab
+The agent SHALL NOT send its own logs, metrics or traces to the lab's telemetry backends, so its
+queries never show up in the data it investigates.
+
+#### Scenario: After a diagnosis
+- **WHEN** a diagnosis has run against the lab
+- **THEN** the lab's Loki, Prometheus and Tempo hold no telemetry from the agent
+
+### Requirement: A missing model server or lab is reported plainly
+When the model server or Grafana can't be reached, the agent SHALL stop with a message that names
+what it couldn't reach and its address, and a non-zero exit code, without saving a diagnosis.
+
+#### Scenario: The model server is not running
+- **WHEN** `diagnose` is run with the model server stopped
+- **THEN** it exits non-zero with a message naming the model server's address
+
+#### Scenario: The lab is not running
+- **WHEN** `diagnose` is run with no lab running
+- **THEN** it exits non-zero with a message naming Grafana's address

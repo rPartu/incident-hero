@@ -72,8 +72,11 @@ the eval replays recorded telemetry through them, and fix proposals rely on what
 ## Capabilities
 
 ### New Capabilities
-- `incident-agent`: the diagnosis CLI, its three telemetry tools and what they return, the
-  structured diagnosis and the run record.
+- `incident-agent/diagnosis`: the diagnosis CLI, where it runs, its model settings, the
+  structured diagnosis, cited evidence and the run record.
+- `incident-agent/telemetry-tools`: the three telemetry tools and what their summaries hold.
+  Split from the start, because together the two would pass the ten requirements at which the
+  repo splits a spec.
 
 ### Modified Capabilities
 - `scenario-harness/answer-key-isolation`: the workspace also leaves out the agent's project, and
