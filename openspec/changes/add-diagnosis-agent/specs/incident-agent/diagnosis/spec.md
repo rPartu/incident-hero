@@ -7,7 +7,8 @@ and the record each run leaves, so every diagnosis can be graded against an answ
 
 ### Requirement: A diagnosis is run from the command line
 The agent SHALL run as a command-line tool from this repo, outside the lab, with a `diagnose`
-command that takes the incident window (how far back from now to look). It SHALL work the same
+command that takes the incident window, either as how far back from now to look or as a start and
+end time. It SHALL work the same
 whether the lab was started from this repo or from a scenario workspace.
 
 #### Scenario: Diagnosing a scenario lab
@@ -18,6 +19,10 @@ whether the lab was started from this repo or from a scenario workspace.
 #### Scenario: No window given
 - **WHEN** `diagnose` is run without `--window`
 - **THEN** it uses a 10 minute window and says so in its output
+
+#### Scenario: A window given as times
+- **WHEN** `diagnose --from <time> --to <time>` is run
+- **THEN** the incident window is exactly that range, and the baseline is the same length before it
 
 ### Requirement: The agent only reads
 The agent SHALL only read telemetry. It SHALL NOT change the running lab, its services, its
@@ -49,26 +54,31 @@ as JSON.
 - **WHEN** the model's answer can't be read as a diagnosis, or names a category that isn't on the list
 - **THEN** the run is recorded as failed with the model's answer kept, and no diagnosis is saved
 
-### Requirement: Evidence is cited by the IDs the tools returned
-Each piece of evidence SHALL cite the ID of a row or trace that a tool returned during the run.
-After the run, every cited ID SHALL be checked against the run's tool output, and any ID no tool
-returned SHALL be flagged as invented.
+### Requirement: Evidence cites a query and quotes its result
+Each piece of evidence SHALL cite the ID of the tool call it comes from and quote the value or text
+it relies on. After the run, each citation SHALL be checked: evidence whose call doesn't exist, or
+whose quote doesn't appear in that call's output, SHALL be flagged as invented.
 
 #### Scenario: Evidence the tools returned
-- **WHEN** a diagnosis cites only IDs that appear in its run's tool output
+- **WHEN** every piece of evidence cites a call of the run and quotes text found in that call's output
 - **THEN** the run record reports no invented evidence
 
 #### Scenario: Invented evidence
-- **WHEN** a diagnosis cites an ID that no tool returned in that run
-- **THEN** the run record lists that ID as invented, and the diagnosis is still saved
+- **WHEN** a piece of evidence cites a call that doesn't exist, or quotes a figure that isn't in the cited call's output
+- **THEN** the run record lists it as invented, and the diagnosis is still saved
 
 ### Requirement: Each run leaves a record
 Each run SHALL save, next to its diagnosis and outside the workspace, a record of the model, the
-window, every tool call with its arguments and output, the tokens used and the duration.
+window, every tool call with its query and output, which calls were rejected queries, the tokens
+used and the duration.
 
 #### Scenario: Reading a run back
 - **WHEN** a diagnosis has finished
-- **THEN** its run record holds every tool call in order with its full output, the model name, the token counts and how long the run took
+- **THEN** its run record holds every tool call in order with its query and full output, the model name, the token counts and how long the run took
+
+#### Scenario: Counting rejected queries
+- **WHEN** some of a run's queries were rejected by a backend
+- **THEN** the run record counts them, per tool, and marks each one
 
 ### Requirement: The agent's own telemetry stays out of the lab
 The agent SHALL NOT send its own logs, metrics or traces to the lab's telemetry backends, so its

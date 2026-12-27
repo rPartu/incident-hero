@@ -1,116 +1,121 @@
 ## Purpose
 
-The agent's three telemetry tools, for logs, metrics and traces: what each returns, and the rules
-that keep their output small, factual and citable, live or replayed.
+The agent's three query tools, for logs, metrics and traces: the agent writes the queries, and
+the tools run them, report errors so the agent can correct them, and keep each result small and
+citable.
 
 ## ADDED Requirements
 
-### Requirement: Summaries compare the incident with the time before it
-Every tool SHALL summarise the incident window against a baseline of the same length just before
-it, and SHALL show each row's incident and baseline values side by side.
+### Requirement: The agent writes its own queries
+The agent SHALL have one tool per telemetry backend: logs (LogQL), metrics (PromQL) and traces
+(TraceQL, or a trace ID). Each tool SHALL run the query the agent wrote, unchanged, over the time
+range the agent gives, or the incident window when it gives none.
 
-#### Scenario: A latency that rose
-- **WHEN** a route's p95 latency was 5 ms in the baseline and 400 ms in the incident window
-- **THEN** the metrics summary shows both values on that route's row
+#### Scenario: A query of the agent's own
+- **WHEN** the agent calls the metrics tool with a PromQL expression and no time range
+- **THEN** that expression runs as written over the incident window
 
-### Requirement: Summaries show what changed
-By default a summary SHALL show only rows that changed between baseline and incident, and SHALL say
-how many unchanged rows it left out.
+#### Scenario: Comparing with before the incident
+- **WHEN** the agent calls a tool with a time range that ends where the incident window starts
+- **THEN** the query runs over that earlier range
 
-#### Scenario: A healthy route
-- **WHEN** one route's rate, latency and status codes are the same in both windows
-- **THEN** its row is left out, and the summary's count of rows left out includes it
+### Requirement: A rejected query comes back as the backend's error
+When a backend rejects a query, the tool SHALL return, as its result, the backend's error message
+and the query that caused it, marked as a query error, so the agent can correct the query and try
+again. A rejected query SHALL NOT end the run.
 
-### Requirement: Summaries report facts only
-Tool output SHALL hold counts, values, names and IDs taken from the telemetry. It SHALL NOT name a
-likely cause, judge a value as too high or too low, or suggest what to look at next.
+#### Scenario: A LogQL syntax error
+- **WHEN** the agent sends a LogQL query with a syntax error
+- **THEN** the result says the query was rejected, quotes Loki's message and the query, and the run goes on
 
-#### Scenario: A timeout in a log message
-- **WHEN** many log lines say an operation didn't complete within a 10 s timeout
-- **THEN** the logs summary shows the message and its count, and doesn't call the timeout wrong
+### Requirement: An empty result is not an error
+A query that the backend accepted but that matched nothing SHALL return a result saying so, with
+the time range it covered, worded differently from a query error.
 
-### Requirement: Every row can be cited
-Every row a tool returns SHALL carry an ID worked out from what the row is about (its service and
-its route, template, signal or shape), so the same row gets the same ID whenever it appears and
-two different rows in a run never share one. Every trace it mentions SHALL carry its trace ID.
+#### Scenario: A service with no errors
+- **WHEN** the agent asks for error lines from a service that logged none in the window
+- **THEN** the result says the query matched nothing between the window's start and end
 
-#### Scenario: The same row in two calls
-- **WHEN** the logs tool is called twice in one run and both calls return the same template
-- **THEN** that template's row has the same ID in both outputs
+### Requirement: Slow or failing backends are reported, not hidden
+When a backend takes longer than a fixed time or fails for a reason other than the query, the tool
+SHALL return a result that says which, so the agent can narrow the query or move on.
 
-#### Scenario: Different rows
-- **WHEN** a run's tool calls return many different rows
-- **THEN** no two different rows share an ID
+#### Scenario: A query that takes too long
+- **WHEN** a log query over a large window takes longer than the tool's time limit
+- **THEN** the result says the query timed out and suggests a narrower selector or range
+
+### Requirement: Log lines are folded and limited
+A log query SHALL return at most a fixed number of lines, newest first, with lines whose message
+is identical folded into one with a count, and SHALL say when more lines matched than it returned.
+
+#### Scenario: A flood of identical warnings
+- **WHEN** a log query matches thousands of lines with the same message
+- **THEN** the result shows that message once with its count among the lines returned, and says more lines matched
+
+### Requirement: Series are summarised, not listed point by point
+A metric result, from PromQL or from a LogQL metric query, SHALL show each series' labels, its
+minimum, maximum, mean and last value, and a dozen evenly spaced values, for at most a fixed number
+of series, ordered by largest value, and SHALL say how many series it left out.
+
+#### Scenario: A rate per route
+- **WHEN** the agent asks for request rate by route and status code
+- **THEN** each route and status code is one row with its statistics and its spaced values
+
+### Requirement: Trace searches list traces and the spans that matched
+A TraceQL search SHALL return at most a fixed number of traces, each with its trace ID, root
+service and operation, duration, and the spans that matched with their service, operation,
+duration and status.
+
+#### Scenario: Searching for slow requests
+- **WHEN** the agent searches for root spans longer than 9 s
+- **THEN** the result lists matching traces with their IDs and durations
+
+### Requirement: One trace on request
+Given a trace ID, the traces tool SHALL return that trace as a tree of its spans, each with its
+service, operation, duration, status and attributes, leaving out resource attributes that are the
+same on every span of a service and collapsing repeated siblings.
+
+#### Scenario: Opening a trace from a log line
+- **WHEN** the traces tool is called with a trace ID taken from a log line
+- **THEN** it returns that trace's tree, under the output cap
 
 ### Requirement: Output is capped
-Each tool call's output SHALL stay under a fixed size. When there is more, it SHALL keep the
-largest changes, drop the rest, and say how many rows it dropped.
+Each tool call's output SHALL stay under a fixed size, cutting the least significant rows first,
+and SHALL say what it cut.
 
-#### Scenario: A flood of distinct messages
-- **WHEN** the incident window holds more message templates than fit under the cap
-- **THEN** the summary is under the cap, holds the templates with the largest change, and says how many it dropped
+#### Scenario: A result too large for the cap
+- **WHEN** a query returns more than fits under the cap
+- **THEN** the output is under the cap and ends by saying how many rows or lines were cut
 
-### Requirement: The same telemetry gives the same summary
-A summary SHALL depend only on the telemetry, the window and the tool's arguments, so that the
-same telemetry read live or from a recording gives identical output.
+### Requirement: Each call can be cited
+Each tool call in a run SHALL get an ID, in call order, shown at the top of its output, so the
+diagnosis can cite the call its evidence comes from.
 
-#### Scenario: A summary from fixed data
-- **WHEN** a tool summarises the same telemetry twice with the same arguments
-- **THEN** both outputs are identical, row IDs included
+#### Scenario: Two calls in one run
+- **WHEN** the agent makes two tool calls
+- **THEN** their outputs start with `Q1` and `Q2`
 
-### Requirement: The logs tool groups lines by message
-The logs tool SHALL return line counts by service and level, then the top message templates.
-Each template SHALL show its count in both windows, its level, when it was first seen, its top
-exception type and message, the top values of its structured fields, and an example trace ID.
+### Requirement: The tools reach only the query APIs
+The tools SHALL take a query and a time range, never a URL or path, and SHALL only send read
+requests to the logs, metrics and traces query APIs behind Grafana.
 
-#### Scenario: Many warnings about one entry
-- **WHEN** a service logs thousands of warnings from one template, all with the same value in one field
-- **THEN** the summary shows that template once, with its count, and that field with one distinct value
+#### Scenario: A query that tries to reach elsewhere
+- **WHEN** the agent puts a URL or a path into a query
+- **THEN** it is sent to the backend as query text, and the backend rejects it or matches nothing
 
-#### Scenario: Filtering
-- **WHEN** the logs tool is called with a service, a minimum level or text the line must contain
-- **THEN** only matching lines are counted
+### Requirement: The same data and query give the same output
+A tool's output SHALL depend only on the backend's response, so that the same response always
+gives the same text.
 
-### Requirement: The metrics tool covers a fixed set of signals
-The metrics tool SHALL report, per service: HTTP server rate, p95 latency and status codes by
-route, with 4xx and 5xx counted apart; HTTP client calls by destination; database operation time,
-operations in flight and connections; resilience events by pipeline; and per queue, ready and
-unacked messages.
+#### Scenario: Formatting a fixed response
+- **WHEN** the same backend response is formatted twice
+- **THEN** both outputs are identical
 
-#### Scenario: Errors that are not 5xx
-- **WHEN** a route's rate rises only in 404 responses
-- **THEN** the summary shows that route's 404 rate in both windows
+### Requirement: The agent is told what telemetry exists
+At the start of a run, the agent SHALL be given a list, read from the backends, of the log labels
+and fields, metric names and trace attributes present in the lab, so it can write queries without
+guessing names.
 
-#### Scenario: Queue state
-- **WHEN** a queue has one unacked message for the whole window and none ready
-- **THEN** the summary shows the queue's ready and unacked values
-
-### Requirement: Metric rows show a trend
-Each metrics row SHALL show the incident window's minimum, maximum and last value and whether the
-value rose, fell, held steady or swung up and down during it.
-
-#### Scenario: A value that swings
-- **WHEN** calls in flight sit near 1 and jump to about 200 several times in the window
-- **THEN** the row shows a maximum near 200 and marks the value as swinging
-
-### Requirement: The traces tool groups traces by shape
-The traces tool SHALL group matching traces by shape (the root operation and the operations under
-it) and show each shape's count, its p95 duration, the operation that takes most of the time,
-errors and exception types, and the query text of a slow database operation, with example trace
-IDs. Filters: service, route, minimum duration, status.
-
-#### Scenario: Repeated slow calls in one request
-- **WHEN** slow requests each make several calls to a dependency that each end in an exception
-- **THEN** one shape shows the repeated call, how many times it repeats, its duration and exception type
-
-#### Scenario: Traces with no parent request
-- **WHEN** some traces start at a message consumer instead of an incoming request
-- **THEN** they form their own shape, rooted at the consumer
-
-### Requirement: The traces tool shows one trace on request
-Given a trace ID, the traces tool SHALL return that trace as a tree of its operations with their
-service, duration, status and a fixed short list of attributes, collapsing repeated siblings.
-
-#### Scenario: Opening a cited trace
-- **WHEN** the traces tool is called with a trace ID from an earlier summary
-- **THEN** it returns that trace's tree, under the output cap
+#### Scenario: Metric names
+- **WHEN** a run starts against the lab
+- **THEN** the agent's instructions list the metric names Prometheus holds, under a size cap

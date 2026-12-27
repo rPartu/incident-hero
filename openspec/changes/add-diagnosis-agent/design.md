@@ -18,8 +18,9 @@ The answer keys show how large the raw data gets and where each fault's deciding
 | missing-index | no errors at all | one route's p95 up while the other's is flat; one database query, by its text, taking ~200 of ~230 ms |
 | poison-message | ~190,000 log lines a minute | 404s only (no 5xx); one EntryId in every warning; one unacked message and an empty dead-letter queue; traces rooted at the consumer |
 
-No raw dump of any of those fits a small model's context, and in two of them the deciding fact is a
-value inside a log line's fields, not the line count. That shapes the tools.
+No raw dump of any of those fits a small model's context. Each answer key reaches its evidence
+with a handful of LogQL, PromQL and TraceQL queries, most of them counting or grouping rather than
+reading lines. That is what the agent is expected to do too.
 
 MAF has been GA since April 2026. `Microsoft.Agents.AI` 1.29.0 (stable) targets net11.0 and builds
 on `Microsoft.Extensions.AI` 11.0.1. `OllamaSharp` 5.5.7 implements `IChatClient` and depends on
@@ -30,15 +31,22 @@ on `Microsoft.Extensions.AI` 11.0.1. `OllamaSharp` 5.5.7 implements `IChatClient
 **Goals**
 - A `diagnose` command that investigates the running lab and saves a structured, cited diagnosis
   and a full run record.
-- Three tools whose output is small, factual, citable and deterministic for a given input.
-- Summaries computed by code that can be tested without a lab or a model, and that a recorded
-  snapshot can feed in Phase 2 without changing them.
+- Three tools that run the agent's own LogQL, PromQL and TraceQL, give errors back so the agent
+  can correct its queries, and keep every result small and deterministic.
+- Formatting code that can be tested without a lab or a model.
 
 **Non-Goals**
 - Reading code, proposing fixes, runbooks, memory, MCP, sub-agents (see the proposal).
 - Getting the diagnosis right in every run. This change makes a diagnosis possible and gradable.
   Accuracy is measured in Phase 2.
-- Snapshot recording and replay. Only the seam for it, `ITelemetrySource`, is built here.
+- Recording and replaying telemetry (decision 13 says what this change leaves room for).
+
+**Assumptions** (from Roger's decision to let the agent write its own queries, not spelled out
+by him, so stated here):
+- It covers all three backends: the agent writes LogQL, PromQL and TraceQL alike. No tool takes
+  predefined filters.
+- Results are still compacted and capped before they reach the model. The tools don't decide
+  what to ask, only how much of the answer fits.
 
 ## Decisions
 
@@ -46,7 +54,7 @@ on `Microsoft.Extensions.AI` 11.0.1. `OllamaSharp` 5.5.7 implements `IChatClient
 `src/IncidentHero.Agent` is an `Exe` project using the generic host
 (`Host.CreateApplicationBuilder`), like `ScenarioHarness`: configuration from `appsettings.json`
 and environment variables, logging to the console, typed `HttpClient`s. Arguments are read by hand
-(`diagnose`, `--window <minutes>m`), as the harness does, so there's no command-line package.
+(`diagnose`, `--window <minutes>m`, or `--from <time> --to <time>`), as the harness does, so there's no command-line package.
 
 The alternatives, and why not:
 - **A resource in the AppHost.** For a scenario, the AppHost runs from the workspace. The agent
@@ -70,160 +78,144 @@ what the agent is looking for.
 ### 3. The model behind `IChatClient`, from configuration
 ```json
 "Agent": {
-  "Ollama": { "Endpoint": "http://localhost:11434", "Model": "qwen3:8b" },
+  "Ollama": { "Endpoint": "http://localhost:11434", "Model": "qwen3.5:4b", "ContextLength": 32768 },
   "Grafana": { "BaseAddress": "http://localhost:3000" },
   "MaxToolCalls": 15
 }
 ```
 `new OllamaApiClient(endpoint, model)` is the `IChatClient`. Nothing else in the code knows it's
-Ollama, so a different provider later is one line in `Program.cs`. The starting model is a guess
-to be confirmed in task 1.3: an 8B-class model with reliable tool calling that fits a consumer
-GPU. Comparing models is Phase 2.
+Ollama, so a different provider later is one line in `Program.cs`.
+
+**The starting model is `qwen3.5:4b`**, for a GPU with 8 GB. It's the newest family in Ollama's
+library at this size, tagged for tools and thinking, and 3.3-4.0 GB of weights. The budget that
+decides it is weights plus context:
+- A run needs about 32K tokens of context: about 4K of instructions and discovery lists, up to 15
+  tool results of up to about 1,500 tokens each, and the model's own reasoning between calls.
+- With 8 GB, a 4B model leaves about 4 GB for the context cache, which fits 32K. `qwen3.5:9b`
+  (6.6-7.6 GB) would leave almost nothing, so Ollama would spill to system RAM and run several
+  times slower. `qwen3:8b` (5.2 GB) is the older family's fallback, with room for a shorter context.
+- The model now writes LogQL, PromQL and TraceQL, which favours the newest model that fits over an
+  older, larger one only tuned for tool calls (such as `llama3-groq-tool-use:8b`, 8K context).
+
+Task 1.3 tries `qwen3.5:4b` and `qwen3:8b` with the same sample and keeps the one that does
+better. Comparing models properly is Phase 2.
+
+`ContextLength` is sent on every request as Ollama's `num_ctx` option. Ollama's own default is much
+shorter than a run needs, and when the conversation outgrows it Ollama drops the oldest messages
+without saying so. The instructions would go first.
 
 Ollama runs on the host, not in the AppHost, for two reasons. The GPU is far easier to reach from
 a native install on Windows than from a container. And the model isn't part of the lab: restarting
 the lab must not unload it.
 
-### 4. `ITelemetrySource`: a few coarse, backend-neutral questions
-The summaries are pure functions over what `ITelemetrySource` returns. The interface asks for data
-in the shape the summaries need, not in LogQL or PromQL:
-
-```csharp
-public interface ITelemetrySource
-{
-    Task<IReadOnlyList<LogGroup>> CountLogsAsync(LogFilter filter, TimeWindow window, CancellationToken ct);
-    Task<IReadOnlyList<LogRecord>> SampleLogsAsync(LogFilter filter, TimeWindow window, int limit, CancellationToken ct);
-    Task<IReadOnlyList<FieldValueCount>> CountFieldValuesAsync(LogFilter filter, string field, TimeWindow window, CancellationToken ct);
-    Task<IReadOnlyList<MetricSeries>> GetSignalAsync(Signal signal, TimeWindow window, CancellationToken ct);
-    Task<IReadOnlyList<string>> FindTracesAsync(TraceFilter filter, TimeWindow window, int limit, CancellationToken ct);
-    Task<Trace?> GetTraceAsync(string traceId, CancellationToken ct);
-}
-```
-
-`GrafanaTelemetrySource` is the live implementation, translating each question into Loki,
-Prometheus or Tempo calls through the datasource proxy (decisions 5-7 give the queries). Phase 2's
-replay implementation answers the same questions from a snapshot.
-
-Why not hand the summaries the raw lines: the poison-message loop writes about 1.9 million lines in
-10 minutes. Counting has to happen in Loki, so the interface has to be able to ask for counts.
-
-Why not let the interface take query strings: replay would then need a LogQL and PromQL engine.
-
-### 5. Logs: counts in Loki, templates from a sample, field values counted per template
-One call to the logs tool makes these requests:
-1. **Counts by service and level**, for both windows, with a metric query:
-   `sum by (service_name, detected_level) (count_over_time({service_name=~".+"} <filters> [<window>]))`
-   evaluated once at the end of each window.
-2. **Templates.** If Loki holds the message template as structured metadata (the .NET
-   OpenTelemetry logger exports it as `{OriginalFormat}`; task 1.1 checks what name Loki gives
-   it), templates are counted the same way, grouped by that field. If it doesn't, a sample of the
-   newest 1,000 matching lines is taken, each body is turned into a template by replacing GUIDs,
-   numbers, hex IDs and quoted strings with `<id>`/`<n>`/`<s>`, and each distinct template is
-   counted with a line filter on its longest literal part. The first is much simpler, which is why
-   task 1.1 checks it before anything is built on it.
-3. **Per template (the top 10 by change):**
-   - level;
-   - first seen, from the oldest sample line;
-   - top exception type and message (`exception_type`, `exception_message`);
-   - an example `trace_id`;
-   - for each structured field, the number of distinct values and the top 3 values with their
-     share, with `topk(3, sum by (<field>) (count_over_time(...)))`.
-
-   Fields that are present on every line (service, level, trace and span IDs, scope) are left
-   out of the field list.
-
-Ordering: by the absolute change in count from the baseline, then by name. A template absent in the
-baseline counts its whole incident count as change.
-
-What the model would see for poison-message (the numbers are illustrative; the templates are the
-lab's real ones):
-
-```
-logs  incident 11:20-11:30  baseline 11:10-11:20  (counts per 10 min)
-service            level    incident   baseline
-ledger-api         warn      191,400          0
-settlement-worker  warn      190,950          0
-(4 unchanged rows hidden)
-
-[L-7c1e] ledger-api warn  "Settle requested for unknown entry {EntryId}"  191,400 (was 0)  first 11:20:04
-   EntryId: 1 distinct  9f2c…e41 100%
-   example trace 3b7a…
-[L-a04d] settlement-worker warn  "Failed to settle delivery {DeliveryTag} (redelivered: {Redelivered}); it will be redelivered"  190,950 (was 0)
-   Redelivered: 1 distinct  true 100%    DeliveryTag: 190,950 distinct
-   exception HttpRequestException  "Response status code does not indicate success: 404 (Not Found)."
-   example trace 51d0…
-```
-
-### 6. Metrics: a fixed catalogue of PromQL, read as series
-The tool has no query argument. Small models write wrong PromQL often enough to waste most of a
-run, and a catalogue is what makes replay possible: a snapshot records these series and nothing
-else. Each `Signal` is one PromQL expression, evaluated with `query_range` over the incident
-window and the baseline at a 30 s step (services export metrics about once a minute):
-
-| Signal | PromQL (per window, `[1m]` rates) | Row key |
+### 4. Three tools, one per backend, each a thin query runner
+| Tool | Arguments | Backend call, through Grafana's datasource proxy |
 | --- | --- | --- |
-| HTTP server rate by status class | `sum by (service_name, http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count[1m]))` | service, route, status |
-| HTTP server p95 | `histogram_quantile(0.95, sum by (le, service_name, http_route) (rate(http_server_request_duration_seconds_bucket[1m])))` | service, route |
-| HTTP client rate and p95 | the same pair on `http_client_request_duration_seconds`, by `server_address`, `server_port` | service, destination |
-| HTTP client in flight | `sum by (service_name, server_address, server_port) (http_client_active_requests)` | service, destination |
-| Database operation p95 | `histogram_quantile(0.95, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket[1m])))` | service |
-| Database in flight, connections | `sum by (service_name) (db_client_operation_npgsql_executing)`, `sum by (service_name) (db_client_connection_count)` | service |
-| Resilience events | `sum by (service_name, pipeline_name, event_name) (increase(resilience_polly_strategy_events_total[1m]))` | service, pipeline, event |
-| Queues | `sum by (queue) (rabbitmq_detailed_queue_messages_ready)`, the same for `_unacked` | queue |
+| `query_logs` | `logql`, `start?`, `end?` | Loki `/loki/api/v1/query_range` with `limit=500`, `direction=backward` |
+| `query_metrics` | `promql`, `start?`, `end?` | Prometheus `/api/v1/query_range`, step = range / 60, at least 15 s |
+| `query_traces` | `traceql` or `traceId`, `start?`, `end?` | Tempo `/api/search?q=…&limit=20&spss=5`, or `/api/traces/<id>` |
 
-Status codes are kept individually (200, 404, 502), so 4xx and 5xx can never be folded together
-the way the dashboard's error panel does. The telemetry collector's own export calls are dropped
-by destination port.
+`start` and `end` take either an ISO time or a relative form, such as `-20m`, measured from the
+end of the incident window. Leaving both out means the incident window. The instructions give the
+incident window and the baseline (the same length just before it) as absolute times, so a
+comparison is two calls with different ranges. PromQL's own `offset` works too, since the query is
+passed through unchanged. A range longer than 2 hours is refused with a message, which keeps a
+single call from reading a whole day of logs.
 
-"Changed" means the incident mean differs from the baseline mean by more than 20% and by more than
-a small absolute floor per unit (1/s, 5 ms, 1 message), so noise around zero is hidden. Each row
-shows baseline mean, incident mean, and min/max/last in the incident window. The trend is one word:
-- **steady** if max − min is under 20% of the mean;
-- **swinging** if the value crosses its mean at least 4 times with max over twice the mean;
-- otherwise **rising** or **falling**, by comparing the first and last thirds.
+The tool builds the URL itself: the datasource UID (`loki`, `prometheus`, `tempo`) and the API
+path are fixed in code, and the model's text only ever becomes the `query` parameter, URL-encoded.
+So, although Grafana runs with anonymous Admin, the agent can't reach its other APIs. Every
+request is a GET.
 
-Plain rules like these can be wrong, but they are easy to read and to test. The run record keeps
-the raw series, so a misleading trend word can be found.
+Each tool is a method with `[Description]`s on it and its parameters, turned into an `AIFunction`
+by `AIFunctionFactory.Create`. The descriptions carry a two-line reminder of the language (for
+LogQL: "a stream selector in braces, then filters; for counts use `sum by (...)
+(count_over_time({...}[5m]))`").
 
-### 7. Traces: a capped sample of full traces, grouped by shape
-1. `FindTracesAsync` sends a TraceQL search through Tempo's `/api/search` with the tool's filters
-   (`resource.service.name`, `span.http.route`, `duration >`, `status = error`) and a limit of 40.
-   With no filter, it asks for the slowest root spans in the window and for error traces, 20 each.
-2. Each trace is fetched in full (`/api/traces/<id>`).
-3. A trace's **shape** is its tree of `service:operation` names, with consecutive identical siblings
-   collapsed to `×n`, for example
-   `load-generator:POST → payments-api:POST /payments → payments-api:POST :9091 ×3 [TaskCanceledException]`.
-4. Per shape: count, p50 and p95 duration, the span with the largest self-time and its share, error
-   status and exception types, `db.query.text` of any database span over 50 ms (cut to 300
-   characters), and two example trace IDs.
+Why three tools rather than one `query(backend, text)`: a small model picks a tool by its name and
+description more reliably than it fills a "which backend" argument, and each description can carry
+its own syntax reminder.
 
-The output says how many traces it looked at and that they are a sample. Shapes are ordered by
-count × p95.
+### 5. Errors go back to the model as results
+`FunctionInvokingChatClient` turns an exception thrown by a tool into a generic "the function
+failed" message by default, which tells the model nothing it can fix. So the tools don't throw for
+anything the model caused. They return text:
 
-With a trace ID, the tool prints that trace as an indented tree. Each span shows service,
-operation, duration and status, plus only these attributes when present: `http.route`,
-`http.response.status_code`, `server.address`, `server.port`, `db.query.text`, `exception.type`,
-`exception.message`, `messaging.destination.name`. Repeated siblings are collapsed past 3.
+| What happened | What the tool returns |
+| --- | --- |
+| The backend rejected the query (Loki or Tempo 400, Prometheus `status: error`) | `Q4 QUERY ERROR from Loki: <the backend's message, verbatim>` then `Query: <the query>` |
+| Accepted, nothing matched | `Q4 No data: the query is valid but matched nothing between 11:20:00 and 11:30:00.` |
+| Took longer than 30 s | `Q4 TIMEOUT after 30 s: narrow the selector or the time range.` |
+| Range too long, or start after end | `Q4 RANGE ERROR: …` with the allowed limits |
+| Grafana or the backend unreachable, or 5xx | `Q4 BACKEND ERROR: Loki answered 502.` |
 
-### 8. Shared rules, in one place
-`SummaryBuilder` holds what all three tools share: the two windows, sorting by change, the
-"N unchanged rows hidden" line, row IDs and the size cap.
-- **Windows.** The incident window ends at the run's start time, fixed once per run, so every tool
-  call in a run sees the same window. The baseline is the same length immediately before it.
-- **Row IDs.** A prefix (`L`, `M`, `T`) and the first 4 hex digits of a SHA-256 of the row's key
-  (service + template, signal + labels, shape). The same row gets the same ID in every call, and
-  identical input gives identical output. A collision within a run (one in about 65,000 per pair)
-  is detected, and the ID extended to 6 digits.
-- **Cap.** 6,000 characters (about 1,500 tokens) per call. Rows are added in order until the next
-  would pass the cap, then one line says how many were dropped.
-- **Format.** Compact aligned text, as in decision 5, not JSON. It uses fewer tokens, and small
-  models read it at least as well. The run record keeps the same text, so what the model saw is
-  exactly what's stored.
+The backends' messages are good enough to act on: Loki's say `parse error at line 1, col 24:
+syntax error: unexpected IDENTIFIER`, and Prometheus names the bad function or label. Task 1.2
+records a few real ones. The run record marks each of these results with its kind, so the share of
+rejected queries per model is countable in Phase 2.
+
+Rejected queries count toward `MaxToolCalls` like any other call. A model that keeps sending the
+same broken query ends the investigation at the limit, and the record shows it.
+
+### 6. Shaping log results
+Loki's response holds streams, each a label set and a list of `[timestamp, line]`. The tool:
+1. merges them into one list, newest first;
+2. folds lines whose message body is identical into one entry with a count and the first and last
+   time it was seen, keeping the labels and fields of the newest;
+3. prints at most 100 entries, each as time, service, level and the message, then the fields that
+   vary between services' lines (structured metadata such as `trace_id` and the template's
+   placeholders), each value cut to 200 characters;
+4. ends with `500 lines read (limit reached: more matched; use count_over_time to count)` when Loki
+   returned its full limit.
+
+Folding by identical body keeps lines with different IDs apart. That is deliberate: the tool
+doesn't guess at templates, and counting by a field is a metric query the agent can write.
+
+A LogQL metric query (`count_over_time`, `rate`, `sum by`) returns a matrix, which goes through the
+series formatting in decision 7.
+
+### 7. Shaping series results
+For each series: its labels (minus `__name__` and labels that are the same on every series, which
+are printed once in the header), then `min`, `max`, `mean`, `last`, and 12 values sampled at even
+intervals across the range. Series are sorted by `max`, descending, then by labels. At most 20
+are printed, with `N more series not shown` after. Numbers keep 3 significant figures. `NaN`
+(from `histogram_quantile` with no data) prints as `-`.
+
+```
+Q2 metrics  sum by (http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count{service_name="ledger-api"}[1m]))
+   11:20-11:30, step 15s, 3 series
+http_route                    status  min   max   mean  last  values
+/entries/{entryId:guid}/settle  404   0     276   259   271   0 180 262 270 268 271 266 273 270 269 276 271
+/entries                      201     19.6  20.4  20.0  20.1  …
+/entries/{entryId:guid}/settle  200   19.5  20.3  20.0  19.9  …
+```
+
+The 12 spaced values carry the shape (a rise, a sawtooth) without the tool having to name it.
+
+### 8. Shaping trace results
+- **Search.** Tempo returns, per trace, the root service and operation, start, duration, and up to
+  `spss` matched spans with their attributes. Printed as one block per trace: trace ID, root,
+  duration, then each matched span's service, operation, duration and status. At most 20 traces,
+  ordered by duration, descending.
+- **One trace.** Tempo's `/api/traces/<id>` returns OTLP JSON. The tool builds the tree from
+  `parentSpanId` and prints it indented. Each span shows service, operation, duration and status,
+  then its attributes, with values cut to 300 characters (enough for most `db.query.text`).
+  Resource attributes (`process.*`, `host.*`, `telemetry.sdk.*`, `service.instance.id`) are left
+  out. More than 3 consecutive siblings with the same operation collapse to the first, the last,
+  and `… 7 more like this`.
+
+All three tools share one `OutputBuilder`, which:
+- puts the call ID and the query on the first line;
+- keeps a 6,000-character cap (about 1,500 tokens), adding rows in order until the next would pass
+  it, then one line saying what was cut;
+- formats numbers and times the same way everywhere.
+
+Formatting is a pure function from the backend's JSON to text, so the same response always gives
+the same output.
 
 ### 9. The agent: one investigation, then one structured answer
-`ChatClientAgent` gets the `IChatClient`, the instructions and three `AIFunction`s made with
-`AIFunctionFactory.Create` from methods with `[Description]` attributes:
-`summarize_logs`, `summarize_metrics` and `summarize_traces`. MAF wraps the client in a
+`ChatClientAgent` gets the `IChatClient`, the instructions and the three tools from decision 4.
+MAF wraps the client in a
 function-invoking client by default, which runs the tool calls the model asks for and sends the
 results back.
 
@@ -238,24 +230,44 @@ Doing it in one call would require the model to use tools and constrained JSON i
 Ollama applies `format` to every turn, which can stop a small model from calling tools at all.
 Task 4.1 checks this, and falls back to the two-call version.
 
-The instructions say, in this order: what the lab is (service names and how they call each other,
-no code details); the window; how to investigate (start with metrics for all services, then narrow
-with logs and traces, compare with the baseline, check look-alikes before deciding); the category
-list with one line each; and that each piece of evidence must cite a row ID or trace ID from a tool
-result.
+The instructions say, in this order:
+1. what the lab is: service names and how they call each other, no code details;
+2. the incident window and the baseline, as absolute times;
+3. what telemetry exists (decision 10);
+4. a short guide to each query language, with one example of each kind of query the lab answers
+   (a log filter, a count by field, a rate by label, a p95, a TraceQL duration search), written
+   against healthy traffic, not against any fault;
+5. how to investigate: start broad (rates, errors and latency for every service, against the
+   baseline), then narrow with logs and traces, and check look-alikes before deciding;
+6. the category list, one line each;
+7. that every piece of evidence must cite a call ID and quote what it relies on.
 
 ```csharp
 public sealed record Diagnosis(
     string Component, Category Category, string Mechanism,
     IReadOnlyList<Evidence> Evidence, double Confidence);
-public sealed record Evidence(string Id, string Observation);
+public sealed record Evidence(string CallId, string Quote, string Observation);
 ```
 
 `Category` is an enum, so the schema lists its values and a category that isn't on the list fails
 deserialisation. The run is then recorded as failed with the raw answer kept (spec: the model
 answers outside the format).
 
-### 10. The category list
+### 10. Telling the agent what telemetry exists
+A model that has never seen this lab will guess metric and field names. At the start of a run the
+agent reads, through the same proxy:
+- Loki's labels (`/loki/api/v1/labels`), and the structured-metadata fields seen in a sample of
+  recent lines from each service (task 1.1 checks whether Loki's detected-fields API gives this
+  directly);
+- Prometheus's metric names (`/api/v1/label/__name__/values`), leaving out the runtime and
+  process metrics that every service has (`process_*`, `dotnet_*`, `aspnetcore_*` diagnostics);
+- Tempo's attribute names (`/api/v2/search/tags`).
+
+These go into the instructions as compact lists, capped at 3,000 characters together. They are
+read from whatever the lab holds, so they name nothing about a particular fault. They could change
+when a fault adds a new log line, which is also true for a human looking at the same lab.
+
+### 11. The category list
 These are fixed here, written so that none of them names a scenario's mechanism:
 
 | Category | Means |
@@ -278,43 +290,72 @@ set change, not here. For the record, the intent is provider-timeouts → paymen
 `resilience-misconfigured`, missing-index → ledger-api / `query-performance`, poison-message →
 settlement-worker / `message-handling`.
 
-### 11. The run record, and the invented-evidence check
-The tools write each call (name, arguments, the exact text returned, how long it took) into a
+### 12. The run record, and the invented-evidence check
+The tools write each call (its ID, tool, query, range, the kind of result from decision 5, the
+exact text returned, how long it took) into a
 `RunRecorder`, which is registered as a singleton and created once per run. So the record doesn't
 depend on MAF's internals. Token counts come from `AgentResponse.Usage` of both calls.
 
-At the end, every `Evidence.Id` is looked up in the text the tools returned: a row ID must appear
-as `[<id>]`, a trace ID anywhere. IDs not found are listed under `inventedEvidence`.
+At the end, each piece of evidence is checked: its `CallId` must be a call of this run, and its
+`Quote` must appear in that call's output, compared after collapsing whitespace and ignoring
+case. Anything that fails is listed under `inventedEvidence` with the reason (no such call, or
+quote not found). A quote is what makes this mechanical: with free-form queries there are no
+fixed row IDs to cite, and "Q3" alone would let the model attach any claim to any call.
 
 Output, in `artifacts/runs/<yyyyMMdd-HHmmss>/` under this repo (already ignored by git, and outside
 the workspace): `diagnosis.json`, `run.json` (model, window, tool calls, usage, duration, invented
 evidence, any failure), and the raw model answer if it failed to parse. The console prints the
 diagnosis and the folder.
 
-### 12. No telemetry from the agent
+### 13. What this means for Phase 2 replay
+`openspec/config.yaml` planned replay "through the same ITelemetrySource interface used live": a
+recording of the answers to a fixed set of questions. With agent-written queries the questions
+aren't known in advance, so a recording of answers can't serve a run that asks something new.
+
+What can be replayed is the data. The plan this change leaves room for:
+- **Record:** after a scenario has run, stop the otel-lgtm container and save its data directory
+  (Loki's chunks, Prometheus's TSDB, Tempo's blocks), with `manifest.json` holding the incident
+  window's absolute times.
+- **Replay:** start an otel-lgtm container of the same pinned version on that saved data, with
+  nothing sending to it, and point the agent's `Grafana:BaseAddress` at it with the recorded
+  window. The tools don't change: they still send the agent's queries to real backends.
+
+The tools need only two things for this to work, and both are part of this change: the Grafana
+address comes from configuration, and the incident window can be given as absolute times
+(`diagnose --from <time> --to <time>` alongside `--window`). Whether the three backends start
+cleanly on copied data, and how old data ages out (Loki and Prometheus retention), is Phase 2's to
+confirm. The `config.yaml` line is reworded to "replayed by restoring the recorded telemetry
+backends and running the same tools against them".
+
+Losing the fixed interface costs one thing: a replayed run now needs Docker and a few seconds to
+start the backends, where the fixed questions could have been answered from JSON files.
+
+### 14. No telemetry from the agent
 The agent doesn't reference `IncidentHero.ServiceDefaults` and registers no OpenTelemetry
 exporter, so there's nothing to keep out of the lab's collector. Its logs go to the console. MAF
 and `Microsoft.Extensions.AI` can emit OpenTelemetry for agent runs. Sending that to a separate
 backend is worth doing in Phase 2 for latency analysis, and is left out here.
 
-### 13. Failing early when Ollama or Grafana isn't there
+### 15. Failing early when Ollama or Grafana isn't there
 Before the run starts, the agent calls Grafana's `/api/health` and Ollama's `/api/tags`. It checks
 that the configured model is in the list. Each failure stops the run with the address, and for a
 missing model the `ollama pull` command, and exits with code 1.
 
-### 14. Tests
+### 16. Tests
 `tests/IncidentHero.Agent.Tests` (xUnit v3, like the others):
-- **Summaries**, from small hand-written `ITelemetrySource` fakes: baseline comparison, hiding
-  unchanged rows, row IDs stable across calls, the cap and its "dropped" line, trend words, log
-  field values, trace shapes with collapsed repeats and consumer roots, 4xx kept apart from 5xx.
-  The fakes are written to the spec's scenarios, not copied from a scenario's telemetry, so they
-  carry no answer key into tests.
+- **Formatting**, from saved backend responses (small JSON files in the test project, recorded
+  from the dev lab under normal load in task 1.1, so they hold no fault): folding identical log
+  lines, the "limit reached" line, series statistics and spaced values, `NaN`, trace trees with
+  collapsed siblings, the cap and its "cut" line, and that the same response gives identical text.
+- **Errors**, from fake HTTP responses: each row of decision 5's table gives its message, and none
+  throws.
 - **The agent loop**, with a scripted fake `IChatClient` that asks for a tool call and then
-  answers with a diagnosis citing one real and one made-up ID. It checks the run record, the
+  answers with a diagnosis with one quote that is in the cited call's output, one that isn't, and
+one citing a call that doesn't exist. It checks the run record, the
   invented-evidence list and the failed-format path. No model needed.
-- **`GrafanaTelemetrySource` against the lab**, in a class using the Aspire testing host, like the
-  integration tests: post a payment and wait for its log counts, a metric series and its trace.
-  It needs Docker, not Ollama.
+- **The tools against the lab**, in a class using the Aspire testing host, like the integration
+  tests: post a payment, then run one LogQL, one PromQL and one TraceQL query and get data back,
+  and one broken query of each and get the backend's error back. It needs Docker, not Ollama.
 
 Nothing in CI needs Ollama. A run against a real model happens only in the Check.
 
@@ -341,28 +382,41 @@ Nothing in CI needs Ollama. A run against a real model happens only in the Check
   after the selector (`| EntryId="..."`) and group metric queries by them (`sum by (EntryId)`), as
   the answer keys do. They are not indexed, so a query still reads every line in the window.
   That's fine at lab scale.
+- **Grafana's datasource proxy.** `/api/datasources/proxy/uid/<uid>/<path>` forwards a request to
+  that datasource's backend and returns its answer unchanged, status code included. So a Loki 400
+  reaches the tool as a 400 with Loki's own message.
+- **LogQL, in two kinds.** A log query (`{selector} | filters`) returns lines, and Loki caps them
+  at `limit`. A metric query (`count_over_time(...)`, `rate(...)`, wrapped in `sum by`) is counted
+  inside Loki and returns series, however many lines it reads. Telling the agent this is what makes
+  190,000 lines a minute workable.
 - **Tempo search.** `/api/search?q=<TraceQL>` returns matching trace IDs with a few spans each.
   `/api/traces/<id>` returns the full trace as OTLP JSON, which the tool walks into a tree by
   `parentSpanId`.
 
 ## Risks / Trade-offs
-- **The template might not be in Loki.** The fallback (normalising sampled bodies) is more code and
-  less exact. Task 1.1 settles which one is built.
+- **Small models write broken queries.** This is the main cost of letting the agent write them.
+  The backend's error goes back to the model (decision 5), the instructions carry examples and the
+  real names (decisions 9 and 10), and the run record counts rejected queries so Phase 2 can
+  measure it per model. If the rate is too high, a later change can add helper tools beside these
+  without removing them.
+- **A query can be expensive.** A log query over a large range on the busiest scenario can make
+  Loki work hard. The 30 s timeout, the 2 hour range limit and Loki's own line limit bound it.
 - **Small models may ignore the tools, loop on one, or stop early.** `MaxToolCalls` bounds the
-  loop, and the run record shows what happened. Better prompting is measured in Phase 2, not
-  guessed at here.
+  loop, and the run record shows what happened.
+- **Folding by identical body is crude.** Lines that differ only by an ID aren't folded, so a flood
+  can fill the cap with near-copies. The "limit reached" line points the agent at counting instead.
 - **The window is fixed by the operator.** Too short a window and the baseline is also inside the
   incident. Phase 2's `alert.json` gives a real start time. For now the Check waits about 5 minutes
   after the trigger and uses a 10 minute window, so the baseline is mostly healthy.
-- **Sampling traces can miss a rare shape.** The default asks for both the slowest and the error
-  traces. A shape that is neither won't show, and the output says it's a sample.
-- **Trend words are heuristics.** Kept simple and tested. The raw series are in the run record.
+- **Replay needs the backends** (decision 13), and it's unproven that they start on copied data.
+  Phase 2 checks that first.
 - **The model can't run in this repo's CI or in a cloud container without a GPU.** The Check runs
   on the author's machine.
 
 ## Migration Plan
-None: a new project, a new test project and one excluded path. Removing the change means
+None: a new project, a new test project, one excluded path and two reworded `config.yaml` lines. Removing the change means
 deleting the two projects and the line.
 
 ## Open Questions
-- Which model to start with depends on the GPU memory of the machine that runs the Check (task 1.3).
+- The GPU's memory is believed to be 8 GB, not confirmed. Task 1.3 records the real figure, and
+  the model choice in decision 3 is revisited if it differs.
