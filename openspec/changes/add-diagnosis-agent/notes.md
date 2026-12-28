@@ -161,6 +161,22 @@ intent and the category doesn't** (`resilience-misconfigured`). One run isn't a 
   attributes a query mentions. The instructions now show `| select(resource.service.name, name)`, tested
   against the lab's Grafana image.
 
+## 7.1 A second run on the same window (2026-12-28, with the new query tips)
+
+Again **payments-api, and again the wrong category: `dependency-failing`, with a confidence of 0**. It took 108 s:
+15 queries (1 rejected) and 2 more refused past the limit; 79,000 tokens in and 4,249 out for the investigation, 10,189 in and 721 out for
+the answer; the largest output was 3,036 characters.
+
+- **The p95 queries worked this time.** It found the provider calls' p95 going from about 10 ms to 10,000 ms.
+- **It said the provider was failing or unreachable**, which no query showed.
+- **3 of 5 quotes were flagged, though their numbers are real.** The model reworded them: it joined a table's
+  header with its values ("min 9.33206 max 10000"), or put two lines in one sentence.
+- **A trace search hid the slow payments.** It asked for spans over 500 ms and got 20 traces of up to 2 s, although
+  payments of 20 s existed. At its limit Tempo doesn't return the longest matches, and our text said
+  "longest first". It now says that slower ones may be missing.
+
+For Phase 2: the category is the weak point (0 of 2), and the confidence means little (95, then 0).
+
 ## Checks run here
 
 - `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four

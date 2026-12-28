@@ -2,7 +2,8 @@ using IncidentHero.Agent.Telemetry.Results;
 
 namespace IncidentHero.Agent.Tools.Formatting;
 
-// Writes the traces a search found, longest first, each with the spans that matched:
+// Writes the traces a search found, longest first, each with the spans that matched. When more match
+// than the limit, Tempo returns some of them, not the longest, and the text says so:
 //
 //   trace 059ae3a394e219e02ed3b2982b0349cb  root load-generator: POST  14 ms  started 10:00:00
 //      4 spans matched, 1 shown
@@ -19,8 +20,8 @@ public static class TraceSearchFormatter
         {
             return;
         }
-        var limit = traces.Count >= TraceLimit ? " (the limit; more may match: narrow the query)" : "";
-        output.Line($"   {traces.Count} traces{limit}, longest first");
+        var limit = traces.Count >= TraceLimit ? ", the limit. More may match, and slower ones may be missing: raise the duration filter to find them" : "";
+        output.Line($"   {traces.Count} traces, longest first{limit}");
 
         foreach (var trace in traces.OrderByDescending(trace => trace.DurationMs).ThenBy(trace => trace.Id, StringComparer.Ordinal))
         {

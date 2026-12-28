@@ -49,7 +49,8 @@ public sealed class TelemetryTools(GrafanaClient grafana, IncidentWindow window,
     [Description("""
         Search Tempo, the lab's traces, with TraceQL, or open one trace by its ID. A search looks like
         {resource.service.name="payments-api" && span.http.route="/payments" && duration > 1s}
-        or {status = error}. It returns at most 20 traces, longest first, with the spans that matched.
+        or {status = error}. It returns at most 20 traces, with the spans that matched. When more match,
+        they aren't the longest ones: raise the duration to find those.
         Give traceId instead of traceql to get that whole trace as a tree of its spans.
         start and end are optional for a search: ISO times, or offsets from the end of the incident window.
         """)]
