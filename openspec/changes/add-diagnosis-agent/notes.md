@@ -126,7 +126,9 @@ characters. The call IDs now have the right form. What it showed:
 
 The agent showed "Investigating..." and nothing else for minutes. `ollama ps` showed the model fully on
 the GPU. Ollama's log showed that it read a 4,885-token prompt at 19:23:16 and had generated
-nothing by 19:28; the request before it had slowed from 41 to 8 tokens a second. The cause isn't known.
+nothing by 19:28; the request before it had slowed from 41 to 8 tokens a second. The next
+run got no answer within 5 minutes. The cause was a game running on the same GPU: with it, the model wrote 19
+tokens a second and read its prompt at 3; without it, 46 and 63 (a 12-token test prompt).
 The stopped run saved nothing. Since then a run prints each query as it runs, is saved however it ends,
 limits each model turn to 4,096 tokens, and gives up on a request to Ollama after 5 minutes.
 

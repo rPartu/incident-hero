@@ -236,6 +236,9 @@ investigates and one that writes the structured answer, each with its own sectio
 ollama pull qwen3.5:4b
 ```
 
+The model needs the GPU to itself: with a game running on it, Ollama can take minutes to answer, and
+the agent gives up after 5.
+
 With the lab running (the main lab, or a scenario's lab from the workspace), from this repo:
 
 ```bash
