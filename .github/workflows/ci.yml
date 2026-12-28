@@ -34,5 +34,7 @@ jobs:
           echo "SSL_CERT_DIR=$SSL_CERT_DIR" >> "$GITHUB_ENV"
           dotnet dev-certs https --trust
 
+      # One test project at a time. Three of them start whole labs, and all at once they overload the
+      # runner's 4 cores, which slows the payments that the scenario tests time.
       - name: Test
-        run: dotnet test --no-build
+        run: dotnet test --no-build --max-parallel-test-modules 1
