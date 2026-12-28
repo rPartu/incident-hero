@@ -130,7 +130,9 @@ faults, and the share of rejected queries becomes something Phase 2 can measure 
 - Recording and replaying telemetry, `alert.json`, the eval runner and repeated runs
   (Phase 2).
 - The golden test set: a separate Phase 1 change once the diagnosis format is settled.
-- Runbook retrieval, lesson memory, serving the tools over MCP (Phase 3).
+- Runbook retrieval, lesson memory, and moving to MCP (Phase 3). The move to
+  MCP also removes whatever it makes unnecessary: the Grafana client, the classes that read the
+  backends' JSON, and the formatters.
 - Sub-agents, approval steps and checkpoints (Phase 4).
 - Choosing the model. The design names a starting model that supports tool calling; comparing
   models is Phase 2.
