@@ -23,8 +23,13 @@ public static class AgentServices
         });
 
         // One Ollama client for both agents; each agent names its own model on every request.
-        services.AddSingleton(provider => new OllamaApiClient(Options(provider).Ollama.Endpoint));
-        services.AddSingleton<IChatClient>(provider => provider.GetRequiredService<OllamaApiClient>());
+        // An answer comes back whole, not streamed, and a small GPU can take minutes over one, so the
+        // usual 100-second limit is too short.
+        services.AddSingleton<IChatClient>(provider => new OllamaApiClient(new HttpClient
+        {
+            BaseAddress = Options(provider).Ollama.Endpoint,
+            Timeout = TimeSpan.FromMinutes(10),
+        }));
 
         services.AddSingleton<RunRecorder>();
         services.AddSingleton(provider => new TelemetryTools(

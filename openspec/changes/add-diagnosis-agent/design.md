@@ -88,7 +88,7 @@ Each agent (decision 9) has its own section, so the two can run different models
 `OllamaApiClient` as the `IChatClient`, and each names its model on every request. Two different
 models don't fit in 8 GB together, so Ollama would unload one to load the other between the two
 calls; both start on the same model. Ollama is only named in `Agents/` (the client's registration
-and the context-length option) and in the preflight check.
+and the context-length option) and where `Program.cs` reports that it failed.
 
 **The starting model is `qwen3.5:4b`**, for a GPU with 8 GB. It's the newest family in Ollama's
 library at this size, tagged for tools and thinking, and 3.3-4.0 GB of weights. The budget that
@@ -356,10 +356,11 @@ exporter, so there's nothing to keep out of the lab's collector. Its logs go to 
 and `Microsoft.Extensions.AI` can emit OpenTelemetry for agent runs. Sending that to a separate
 backend is worth doing in Phase 2 for latency analysis, and is left out here.
 
-### 15. Failing early when Ollama or Grafana isn't there
-Before the run starts, the agent calls Grafana's `/api/health` and Ollama's `/api/tags`. It checks
-that the configured model is in the list. Each failure stops the run with the address, and for a
-missing model the `ollama pull` command, and exits with code 1.
+### 15. Failing plainly when Ollama or Grafana isn't there
+There is no separate check up front. Discovery is the first thing that needs the lab: if its first
+call fails, the run stops there, naming Grafana's address. If Ollama can't be reached or doesn't have
+the model, at the start or halfway through, the run stops with Ollama's address and its message. Both
+exit with code 1 and save nothing.
 
 ### 16. Tests
 `tests/IncidentHero.Agent.Tests` (xUnit v3, like the others):

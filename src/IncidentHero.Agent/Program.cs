@@ -15,7 +15,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
-using OllamaSharp;
+using OllamaSharp.Models.Exceptions;
 
 var startedAt = DateTimeOffset.UtcNow;
 var window = IncidentWindowParser.Parse(args, startedAt, out var error);
@@ -46,26 +46,33 @@ Console.CancelKeyPress += (_, e) =>
     cancel.Cancel();
 };
 
-using (var health = new HttpClient { BaseAddress = options.Grafana.BaseAddress, Timeout = TimeSpan.FromSeconds(10) })
-{
-    var problem = await Preflight.CheckAsync(health, host.Services.GetRequiredService<OllamaApiClient>(), options, cancel.Token);
-    if (problem is not null)
-    {
-        return Fail(problem);
-    }
-}
-
 Console.WriteLine($"Investigator: {options.Investigator.Model} (context {options.Investigator.ContextLength:N0} tokens, up to {options.Investigator.MaxToolCalls} queries)");
 Console.WriteLine($"Answerer:     {options.Answerer.Model} (context {options.Answerer.ContextLength:N0} tokens)");
 Console.WriteLine($"Incident:     {window}");
 Console.WriteLine($"Baseline:     {window.Baseline}");
 
-var discovery = await Discovery.DescribeAsync(host.Services.GetRequiredService<GrafanaClient>(), window, cancel.Token);
-var recorder = host.Services.GetRequiredService<RunRecorder>();
+string discovery;
+try
+{
+    discovery = await Discovery.DescribeAsync(host.Services.GetRequiredService<GrafanaClient>(), window, cancel.Token);
+}
+catch (HttpRequestException ex)
+{
+    return Fail($"{ex.Message}\nIs the lab running? See the README.");
+}
 
 Console.WriteLine("Investigating...");
-var result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
+RunResult result;
+try
+{
+    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
+}
+catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
+{
+    return Fail($"Ollama at {options.Ollama.Endpoint} failed: {ex.Message}\nIs it running, with the model pulled? See the README.");
+}
 
+var recorder = host.Services.GetRequiredService<RunRecorder>();
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
 Console.WriteLine();

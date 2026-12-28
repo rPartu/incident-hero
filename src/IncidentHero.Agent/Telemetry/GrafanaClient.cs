@@ -78,7 +78,7 @@ public sealed partial class GrafanaClient(HttpClient http)
         }
         catch (HttpRequestException ex)
         {
-            return new(backend, QueryOutcome.BackendError, $"couldn't reach Grafana at {http.BaseAddress}: {ex.Message}");
+            return new(backend, QueryOutcome.BackendError, $"Couldn't reach Grafana at {http.BaseAddress}: {ex.Message}");
         }
     }
 

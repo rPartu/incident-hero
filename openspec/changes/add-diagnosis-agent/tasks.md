@@ -15,9 +15,9 @@
 
 ## 2. The project, its settings and the workspace exclusion
 
-- [x] 2.1 Add `src/IncidentHero.Agent` (Exe, net11.0) to `IncidentHero.slnx`, `Microsoft.Agents.AI` and `OllamaSharp` to `Directory.Packages.props` (pinned, with a comment each), and the `Agent` settings from decision 3 to `appsettings.json` with an options class. `Program.cs` reads `diagnose [--window <n>m | --from <time> --to <time>]` (default 10 m, printed), runs the checks from decision 15, and for now prints the incident and baseline windows and exits. Verify:
+- [x] 2.1 Add `src/IncidentHero.Agent` (Exe, net11.0) to `IncidentHero.slnx`, `Microsoft.Agents.AI` and `OllamaSharp` to `Directory.Packages.props` (pinned, with a comment each), and the `Agent` settings from decision 3 to `appsettings.json` with an options class. `Program.cs` reads `diagnose [--window <n>m | --from <time> --to <time>]` (default 10 m, printed), reports failures as decision 15 says, and for now prints the incident and baseline windows and exits. Verify:
   - `dotnet build` and `dotnet format --verify-no-changes` pass;
-  - with no lab running, `diagnose` exits 1 naming `http://localhost:3000`; with Ollama stopped, it exits 1 naming its endpoint; with a model name that isn't pulled, it prints the `ollama pull` command;
+  - with no lab running, `diagnose` exits 1 naming `http://localhost:3000`; with Ollama stopped, it exits 1 naming its endpoint; with a model name that isn't pulled, it exits 1 and asks whether the model is pulled;
   - an unknown command, a bad `--window`, or `--from` after `--to` prints usage and exits 1.
 - [x] 2.2 Exclude `src/IncidentHero.Agent` in `Workspace.IncludedPaths` (decision 2), and add `src/IncidentHero.Agent` and `tests/IncidentHero.Agent.Tests` to the leak test's answer-key paths, with a test that fails when a workspace contains either. Add `tests/IncidentHero.Agent.Tests` (xUnit v3, referencing the agent project) to the solution. Verify:
   - `ScenarioHarness.Tests` passes;

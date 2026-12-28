@@ -25,6 +25,11 @@ public static class Discovery
     {
         var start = window.BaselineStart;
         var services = await grafana.LokiLabelValuesAsync("service_name", start, window.End, ct);
+        if (services.Outcome != QueryOutcome.Ok)
+        {
+            // Without the first answer there is nothing to investigate, so stop here.
+            throw new HttpRequestException(services.Outcome == QueryOutcome.Timeout ? "Loki took too long to answer." : services.Body);
+        }
         var fields = await grafana.LokiDetectedFieldsAsync("{service_name=~\".+\"}", window.Start, window.End, ct);
         var metrics = await grafana.PrometheusMetricNamesAsync(ct);
         var tags = await grafana.TempoTagsAsync(ct);
