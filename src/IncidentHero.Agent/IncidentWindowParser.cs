@@ -2,9 +2,9 @@ using System.Globalization;
 
 namespace IncidentHero.Agent;
 
-// Reads `diagnose [--window <n>m | --from <time> --to <time>]`. The arguments are a command, not
-// configuration, so they are read here rather than passed to the host.
-public static class CommandLine
+// Works out the incident window from the arguments: diagnose [--window <n>m | --from <time> --to <time>].
+// The arguments are a command, not configuration, so they are read here rather than passed to the host.
+public static class IncidentWindowParser
 {
     public static readonly TimeSpan DefaultWindow = TimeSpan.FromMinutes(10);
 

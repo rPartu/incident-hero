@@ -1,13 +1,13 @@
 namespace IncidentHero.Agent.Tests;
 
-public sealed class CommandLineTests
+public sealed class IncidentWindowParserTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public void Diagnose_alone_uses_the_last_10_minutes()
     {
-        var window = CommandLine.Parse(["diagnose"], Now, out _);
+        var window = IncidentWindowParser.Parse(["diagnose"], Now, out _);
 
         Assert.Equal(new IncidentWindow(Now.AddMinutes(-10), Now), window);
         Assert.Equal(Now.AddMinutes(-20), window!.BaselineStart);
@@ -16,7 +16,7 @@ public sealed class CommandLineTests
     [Fact]
     public void Window_sets_the_length()
     {
-        var window = CommandLine.Parse(["diagnose", "--window", "15m"], Now, out _);
+        var window = IncidentWindowParser.Parse(["diagnose", "--window", "15m"], Now, out _);
 
         Assert.Equal(TimeSpan.FromMinutes(15), window!.Length);
     }
@@ -24,7 +24,7 @@ public sealed class CommandLineTests
     [Fact]
     public void From_and_to_set_a_fixed_range()
     {
-        var window = CommandLine.Parse(["diagnose", "--from", "2026-12-28T10:00:00Z", "--to", "2026-12-28T10:10:00Z"], Now, out _);
+        var window = IncidentWindowParser.Parse(["diagnose", "--from", "2026-12-28T10:00:00Z", "--to", "2026-12-28T10:10:00Z"], Now, out _);
 
         Assert.Equal(new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero), window!.Start);
         Assert.Equal(new DateTimeOffset(2026, 12, 28, 9, 50, 0, TimeSpan.Zero), window.BaselineStart);
@@ -37,7 +37,7 @@ public sealed class CommandLineTests
     [InlineData("investigate")]
     public void Bad_arguments_give_an_error(params string[] args)
     {
-        Assert.Null(CommandLine.Parse(args, Now, out var error));
+        Assert.Null(IncidentWindowParser.Parse(args, Now, out var error));
         Assert.False(string.IsNullOrEmpty(error));
     }
 }

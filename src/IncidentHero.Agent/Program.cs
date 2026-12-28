@@ -18,10 +18,10 @@ using Microsoft.Extensions.Options;
 using OllamaSharp;
 
 var startedAt = DateTimeOffset.UtcNow;
-var window = CommandLine.Parse(args, startedAt, out var error);
+var window = IncidentWindowParser.Parse(args, startedAt, out var error);
 if (window is null)
 {
-    return Fail($"{error}\n\n{CommandLine.Usage}");
+    return Fail($"{error}\n\n{IncidentWindowParser.Usage}");
 }
 
 var repoRoot = FindRepoRoot(Environment.CurrentDirectory);

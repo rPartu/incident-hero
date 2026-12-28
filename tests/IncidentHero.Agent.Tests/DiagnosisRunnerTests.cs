@@ -5,6 +5,7 @@ using IncidentHero.Agent.Telemetry;
 using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using OllamaSharp.Models;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -20,7 +21,11 @@ public sealed class DiagnosisRunnerTests
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
             ScriptedChatClient.Text(answer));
         var services = new ServiceCollection()
-            .Configure<AgentOptions>(options => options.Investigator.MaxToolCalls = 15)
+            .Configure<AgentOptions>(options =>
+            {
+                options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
+                options.Answerer = new() { Model = "second:8b", ContextLength = 2000 };
+            })
             .AddSingleton(Window)
             .AddIncidentAgent()
             // The scripted model and a fake Grafana in place of Ollama and the lab.
@@ -65,11 +70,13 @@ public sealed class DiagnosisRunnerTests
         // The investigation has the tools and the run's instructions as its system message.
         var (firstMessages, firstOptions) = model.Requests[0];
         Assert.Equal(3, firstOptions?.Tools?.Count);
+        Assert.Equal(("first:4b", 1000), ModelSettings(firstOptions));
         Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
 
         // The answer is asked for without tools, with everything the investigation saw.
         var (messages, options) = model.Requests[^1];
         Assert.Null(options?.Tools);
+        Assert.Equal(("second:8b", 2000), ModelSettings(options));
         Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
         Assert.Equal(Instructions.AnswerRequest, messages[^1].Text);
@@ -115,6 +122,9 @@ public sealed class DiagnosisRunnerTests
             }
         }
     }
+
+    private static (string? Model, object? ContextLength) ModelSettings(ChatOptions? options) =>
+        (options?.ModelId, options?.AdditionalProperties?[OllamaOption.NumCtx.Name]);
 
     private static AgentOptions Models(string investigator, string answerer) => new()
     {
