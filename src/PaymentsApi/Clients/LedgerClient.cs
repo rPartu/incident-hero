@@ -51,8 +51,3 @@ public sealed class LedgerClient(HttpClient http)
 
     private sealed record LedgerEntryRequest(string IdempotencyKey, string AccountId, long AmountMinor, string Currency);
 }
-
-// Status is the entry's status name in ledger-api: Pending, Completed, Voiding or Voided.
-public sealed record RecordedEntry(Guid EntryId, string Status);
-
-public sealed record ListedEntry(Guid EntryId, string IdempotencyKey, string Status);

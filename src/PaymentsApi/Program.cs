@@ -27,6 +27,16 @@ builder.Services.AddHttpLogging(o =>
 // address the AppHost injects for ledger-api, preferring https.
 builder.Services.AddHttpClient<LedgerClient>(client => client.BaseAddress = new Uri("https+http://ledger-api"));
 
+// The reconciler polls ledger-api every few seconds even when nothing needs voiding. Its client logs
+// nothing per request, so the polling can't push the payments' own log lines out of view; the
+// reconciler logs its voids and failures itself. It needs no retries either: a run that fails is simply
+// run again at the next tick.
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
+builder.Services.AddHttpClient(Reconciler.LedgerHttpClientName, client => client.BaseAddress = new Uri("https+http://ledger-api"))
+    .RemoveAllLoggers()
+    .RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
 // ServiceDefaults gives every client a resilience handler with shared options, so this client
 // removes it before adding its own; otherwise the two pipelines stack and their retries multiply.
 // The 100 ms retry delay lets all 3 attempts fit in the 3 s budget.

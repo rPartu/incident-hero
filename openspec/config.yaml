@@ -13,7 +13,7 @@ context: |
 
   Stack and constraints
   - C# on .NET 11 (C# 15), .NET Aspire for local orchestration, xUnit + Aspire testing.
-  - Microsoft Agent Framework (pinned prerelease) on Microsoft.Extensions.AI.
+  - Microsoft Agent Framework (pinned stable release) on Microsoft.Extensions.AI.
   - Models run locally through Ollama.
     Model names live in configuration, never in code. No paid model in the default path.
   - Lab services: payments-api -> ledger-api, settlement-worker consuming from RabbitMQ,
@@ -38,8 +38,9 @@ context: |
 
   Evaluation
   - Record once, replay many: each variant is recorded live once into a telemetry snapshot
-    (logs, metrics, traces, alert.json, manifest.json). Diagnosis runs replay it through the same
-    ITelemetrySource interface used live. Live verification only for correct diagnoses.
+    (the telemetry backends' data, alert.json, manifest.json). Diagnosis runs replay it by
+    restoring the recorded backends and running the same query tools against them, since the
+    agent writes its own queries. Live verification only for correct diagnoses.
   - Diagnosis is structured: component + category (from ~12 categories) + mechanism + evidence +
     confidence. Correct = exact component AND exact category AND no invented evidence.
     Mechanism is scored separately by an LLM judge and never counts toward the headline.

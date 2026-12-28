@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/IncidentHero.Agent/IncidentHero.Agent.csproj" />
     <Project Path="src/IncidentHero.AppHost/IncidentHero.AppHost.csproj" />
     <Project Path="src/IncidentHero.ServiceDefaults/IncidentHero.ServiceDefaults.csproj" />
     <Project Path="src/LedgerApi/LedgerApi.csproj" />
@@ -9,6 +10,7 @@
     <Project Path="src/SettlementWorker/SettlementWorker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/IncidentHero.Agent.Tests/IncidentHero.Agent.Tests.csproj" />
     <Project Path="tests/IncidentHero.IntegrationTests/IncidentHero.IntegrationTests.csproj" />
     <Project Path="tests/ScenarioHarness.Tests/ScenarioHarness.Tests.csproj" />
     <Project Path="tests/Scenarios.RegressionTests/Scenarios.RegressionTests.csproj" />

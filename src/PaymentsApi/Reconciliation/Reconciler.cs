@@ -10,10 +10,14 @@ namespace PaymentsApi.Reconciliation;
 // marked Voided once the provider has confirmed the void, so a failed void is tried again next run.
 public sealed class Reconciler(
     IServiceScopeFactory scopes,
+    IHttpClientFactory httpClients,
     IOptions<ReconciliationOptions> options,
     ReconciliationMetrics metrics,
     ILogger<Reconciler> logger) : BackgroundService
 {
+    // The ledger client the reconciler polls with, registered in Program.cs without request logging.
+    public const string LedgerHttpClientName = "reconciler-ledger";
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(options.Value.Interval);
@@ -33,10 +37,9 @@ public sealed class Reconciler(
 
     private async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        // A scope per run, so the typed HTTP clients are created fresh each time and their handlers
-        // rotate, as they would per request.
+        // Fresh HTTP clients each run, so their handlers rotate as they would per request.
         using var scope = scopes.CreateScope();
-        var ledger = scope.ServiceProvider.GetRequiredService<LedgerClient>();
+        var ledger = new LedgerClient(httpClients.CreateClient(LedgerHttpClientName));
         var provider = scope.ServiceProvider.GetRequiredService<ProviderClient>();
 
         var pending = await ledger.ListAsync("Pending", TimeSpan.Zero, cancellationToken);

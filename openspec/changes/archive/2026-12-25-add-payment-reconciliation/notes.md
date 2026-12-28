@@ -49,3 +49,10 @@ interval, 90 s cut-off), in a Linux cloud container with Docker.
   column.
 - **provider-timeouts answer key:** a new look-alike, the reconciler's void logs and gauge, which
   follow the provider failures about 90 s later. The scenario's numbers were not re-measured.
+- **The reconciler polls through a quiet client (added after main gained the diagnosis agent).**
+  Its ledger client logs nothing per request and has no resilience handler. Otherwise, on an idle
+  lab, its HttpClient and Polly log lines every 10 s fill the newest lines of payments-api's logs,
+  and the agent's 10-line Loki queries (and `GrafanaLabTests`) stop seeing any payment.
+- **The provider-void stub test was dropped in the merge with main,** which removed the tests of
+  WireMock itself. A failing void is still exercised by `ReconcilerTests`.
+

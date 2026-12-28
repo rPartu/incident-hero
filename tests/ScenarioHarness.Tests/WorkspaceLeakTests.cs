@@ -20,6 +20,8 @@ public sealed class WorkspaceLeakTests
         "README.md",
         ".github",
         "src/ScenarioHarness",
+        "src/IncidentHero.Agent",
+        "tests/IncidentHero.Agent.Tests",
         "tests/ScenarioHarness.Tests",
         "tests/Scenarios.RegressionTests",
     ];
@@ -35,6 +37,20 @@ public sealed class WorkspaceLeakTests
             select $"{file} (under {forbidden})");
 
         Assert.True(leaks.Count == 0, $"The workspace for '{scenario}' has files it must not:\n{string.Join("\n", leaks)}");
+    }
+
+    // The solution file is copied whole and then trimmed to the projects the workspace has, so the
+    // incident agent's projects must not be listed either.
+    [Theory]
+    [MemberData(nameof(ScenarioFolders.All), MemberType = typeof(ScenarioFolders))]
+    public void Workspace_solution_lists_no_agent_project(string scenario)
+    {
+        var leaks = InWorkspace(scenario, workspace =>
+            File.ReadAllLines(Path.Combine(workspace, "IncidentHero.slnx"))
+                .Where(line => line.Contains("IncidentHero.Agent", StringComparison.Ordinal))
+                .Select(line => $"IncidentHero.slnx lists {line.Trim()}"));
+
+        Assert.True(leaks.Count == 0, $"The workspace for '{scenario}' lists the agent:\n{string.Join("\n", leaks)}");
     }
 
     [Theory]
