@@ -60,7 +60,13 @@ stands; it is there for the busiest scenarios.
 
 ## 1.3 Model sample
 
-Not done yet: it needs Ollama and the GPU on Roger's machine. 5.1's live run and 7.1 wait on it too.
+The live runs below replaced the sample for `qwen3.5:4b`, since they use the same calls: tools, then a
+structured answer. On Roger's machine (RTX 2080 Max-Q, 8 GB) it takes 4.1 GB with a 32,768-token context, 100% on the GPU, and writes about 46 tokens
+a second.
+
+`qwen3:8b` wasn't tried. By calculation, not measurement, its weights (5.2 GB) and context cache (about 150 KB a
+token) need about 10 GB at 32K and 7.6 GB at 16K, before Windows takes its share, so it would spill to the CPU. A shorter
+context doesn't fit a run: the answer's prompt alone was 13,700 tokens.
 
 ## Implementation notes (2026-12-28, cloud container, no model)
 
@@ -131,6 +137,29 @@ run got no answer within 5 minutes. The cause was a game running on the same GPU
 tokens a second and read its prompt at 3; without it, 46 and 63 (a 12-token test prompt).
 The stopped run saved nothing. Since then a run prints each query as it runs, is saved however it ends,
 limits each model turn to 4,096 tokens, and gives up on a request to Ollama after 5 minutes.
+
+## 7.1 The Check (2026-12-28, provider-timeouts, `--from 17:56Z --to 18:11Z`)
+
+The lab ran for about 20 minutes before the prompt to trigger, and the fixed range starts before that prompt, so
+the baseline is healthy. The diagnosis: **payments-api / `dependency-slow`, 95% sure. The component matches the
+intent and the category doesn't** (`resilience-misconfigured`). One run isn't a result; accuracy is Phase 2.
+
+| | |
+| --- | --- |
+| Duration | 173 s |
+| Queries | 15 (2 rejected), and 2 more refused past the limit |
+| Tokens, investigation | 173,240 in (summed over its turns), 5,454 out |
+| Tokens, answer | 13,689 in, 548 out |
+| Largest tool output | 3,881 characters |
+| Flagged evidence | 1 of 3: the quote is from Q5, and the model cited Q13 |
+
+- **It saw the cause and called it normal.** It quotes the 10 s timeout, the retries and the breaker, then says that
+  payments-api "was functioning correctly". It never asked whether waiting 10 s, twice, was reasonable.
+- **It never got a p95.** Two queries left `le` out of the `sum by`, which gives no data, and two put a label
+  filter after the closing bracket, which is rejected. The instructions now explain both.
+- **A search for `{status = error}` didn't say which service each span was**, because Tempo only returns the
+  attributes a query mentions. The instructions now show `| select(resource.service.name, name)`, tested
+  against the lab's Grafana image.
 
 ## Checks run here
 

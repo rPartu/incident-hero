@@ -34,7 +34,10 @@ public static class Instructions
         - PromQL (query_metrics): request rate by route and status, and p95 latency, per service:
           sum by (service_name, http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count[1m]))
           histogram_quantile(0.95, sum by (le, service_name) (rate(http_server_request_duration_seconds_bucket[1m])))
+          histogram_quantile returns nothing if le isn't in the sum by. Label filters go inside the metric's
+          braces, before the range: rate(some_metric_count{service_name="payments-api"}[1m]).
         - TraceQL (query_traces): {resource.service.name="payments-api" && duration > 500ms}, {status = error}.
+          Add | select(resource.service.name, name) to see which service and operation each matching span is.
           Open one trace with its traceId, for example one taken from a log line's trace_id.
         - A rejected query comes back as QUERY ERROR with the backend's message: read it, fix the query, try again.
 

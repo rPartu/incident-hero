@@ -49,7 +49,7 @@
 
 ## 5. The agent, its answer and its record
 
-- [ ] 5.1 Write the discovery step (decision 10), the instructions with the query-language guide and examples (decision 9), the category list (decision 11), `Diagnosis`, `Evidence` and the `Category` enum, and the two-call run, with `MaxToolCalls` set on the function-invoking client. Verify:
+- [x] 5.1 Write the discovery step (decision 10), the instructions with the query-language guide and examples (decision 9), the category list (decision 11), `Diagnosis`, `Evidence` and the `Category` enum, and the two-call run, with `MaxToolCalls` set on the function-invoking client. Verify:
   - `diagnose` against the dev lab with the configured model completes and prints a diagnosis (on the machine from 1.3);
   - the instructions and the query examples name no scenario, and no defect or fix from any answer key (search them for each answer key's root-cause terms).
 - [x] 5.2 `RunRecorder`, the citation check (decision 12), and writing `artifacts/runs/<timestamp>/`, including the failed-format path. Agent-loop tests with a scripted fake `IChatClient` (decision 16): one tool call, then a diagnosis with a correct quote, a quote not in the cited output, and a citation of a call that doesn't exist; and an answer with an unknown category. Verify:
