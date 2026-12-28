@@ -47,6 +47,24 @@ var grafana = builder.AddContainer("grafana", "grafana/otel-lgtm", "0.42.0")
     .WithEnvironment("GF_AUTH_ANONYMOUS_ORG_ROLE", "Admin")
     .WaitFor(rabbitMq);
 
+// Grafana's MCP server: the query tools the incident agent uses to read logs, metrics and traces.
+// The port is fixed because the agent runs outside the lab. It only gets read tools, for the three
+// backends the lab has, and a log result is kept small because the agent's model has a short context.
+var grafanaMcp = builder.AddContainer("grafana-mcp", "grafana/mcp-grafana", "2.10.0")
+    .WithHttpEndpoint(port: 8000, targetPort: 8000, name: "mcp")
+    .WithEnvironment("GRAFANA_URL", grafana.GetEndpoint("grafana"))
+    .WithEnvironment("GRAFANA_USAGE_STATS", "disabled")
+    .WithArgs("--transport", "streamable-http", "--address", "0.0.0.0:8000", "--disable-write",
+        "--enabled-tools", "prometheus,loki,tempo", "--max-loki-response-bytes", "5000")
+    .WaitFor(grafana);
+
+// The server refuses requests addressed to any other host and port than its own, which keeps web pages
+// from reaching it through the browser. Test labs get random ports, so there it accepts any.
+if (builder.Environment.IsEnvironment("Testing"))
+{
+    grafanaMcp.WithArgs("--allowed-hosts", "*");
+}
+
 // Stand-in for a third-party payment provider. The port is fixed so tools outside the lab can change
 // its behaviour through WireMock's admin API; the default stub's low priority lets those mappings win.
 // Like a real third party, it sends no telemetry.

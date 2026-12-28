@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The incident agent: a command-line tool that investigates the running lab's telemetry with a
+       local model and saves a structured diagnosis. It runs from this repo, outside the lab, and is
+       kept out of scenario workspaces (see ScenarioHarness/Workspace.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Agents.AI" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="ModelContextProtocol.Core" />
+    <PackageReference Include="OllamaSharp" />
+  </ItemGroup>
+
+  <!-- Copied next to the binary, which is where Program.cs reads it from, so the settings apply
+       whichever folder the tool is started from. -->
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="IncidentHero.Agent.Tests" />
+  </ItemGroup>
+
+</Project>
