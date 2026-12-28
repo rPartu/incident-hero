@@ -72,6 +72,9 @@ Not done yet: it needs Ollama and the GPU on Roger's machine. 5.1's live run and
 - **The agents are defined in `Agents/` and injected** (Roger's review of PR 23). `DiagnosisRunner` used
   to build both itself; now it receives them, and each has its own section in `appsettings.json`.
   `run.json` names both models under `models`.
+- **Reading JSON and writing text are separate** (Roger's review of PR 23: the tools were hard to
+  follow). The rewrite gave exactly the same text for 20 sample queries: the recorded fixtures, floods
+  of logs, many series, a 210-span trace, and every kind of failure.
 - **The step only matters for metric queries**, so it isn't printed in the range line; series
   results say how many points each series has.
 - **Trace trees leave out connection-level span attributes** (`network.*`, `client.*`,

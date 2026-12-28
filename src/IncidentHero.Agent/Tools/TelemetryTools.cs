@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Text.Json;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Telemetry;
+using IncidentHero.Agent.Telemetry.Results;
+using IncidentHero.Agent.Tools.Formatting;
 
 namespace IncidentHero.Agent.Tools;
 
@@ -25,22 +27,8 @@ public sealed class TelemetryTools(GrafanaClient grafana, IncidentWindow window,
         [Description("Optional start: an ISO time or an offset such as -20m.")] string? start = null,
         [Description("Optional end: an ISO time or an offset such as -10m.")] string? end = null,
         CancellationToken ct = default) =>
-        RunAsync("query_logs", "logs", logql, start, end, async range =>
-        {
-            var response = await grafana.QueryLogsAsync(logql, range.Start, range.End, range.Step, LogFormatter.LineLimit, ct);
-            return (response, (json, output) =>
-            {
-                var data = json.GetProperty("data");
-                if (data.GetProperty("resultType").GetString() == "streams")
-                {
-                    LogFormatter.Format(data.GetProperty("result"), output);
-                }
-                else
-                {
-                    SeriesFormatter.Format(data.GetProperty("result"), output);
-                }
-            }, (Func<JsonElement, bool>)(json => json.GetProperty("data").GetProperty("result").GetArrayLength() == 0));
-        });
+        QueryRangeAsync("query_logs", "logs", logql, start, end, FormatLogs,
+            range => grafana.QueryLogsAsync(logql, range.Start, range.End, range.Step, LogFormatter.LineLimit, ct));
 
     [Description("""
         Run a PromQL query against Prometheus, the lab's metrics, over a time range. For example
@@ -55,12 +43,8 @@ public sealed class TelemetryTools(GrafanaClient grafana, IncidentWindow window,
         [Description("Optional start: an ISO time or an offset such as -20m.")] string? start = null,
         [Description("Optional end: an ISO time or an offset such as -10m.")] string? end = null,
         CancellationToken ct = default) =>
-        RunAsync("query_metrics", "metrics", promql, start, end, async range =>
-        {
-            var response = await grafana.QueryMetricsAsync(promql, range.Start, range.End, range.Step, ct);
-            return (response, (json, output) => SeriesFormatter.Format(json.GetProperty("data").GetProperty("result"), output),
-                (Func<JsonElement, bool>)(json => json.GetProperty("data").GetProperty("result").GetArrayLength() == 0));
-        });
+        QueryRangeAsync("query_metrics", "metrics", promql, start, end, FormatMetrics,
+            range => grafana.QueryMetricsAsync(promql, range.Start, range.End, range.Step, ct));
 
     [Description("""
         Search Tempo, the lab's traces, with TraceQL, or open one trace by its ID. A search looks like
@@ -76,84 +60,62 @@ public sealed class TelemetryTools(GrafanaClient grafana, IncidentWindow window,
         [Description("Optional end: an ISO time or an offset such as -10m.")] string? end = null,
         CancellationToken ct = default)
     {
-        if (!string.IsNullOrWhiteSpace(traceId))
+        if (string.IsNullOrWhiteSpace(traceId))
         {
-            var id = traceId.Trim();
-            return RunAsync("query_traces", "trace", $"traceId={id}", null, null, async _ =>
-            {
-                var response = await grafana.GetTraceAsync(id, ct);
-                return (response, (json, output) => TraceFormatter.FormatTrace(json, output), (Func<JsonElement, bool>)(_ => false));
-            }, usesRange: false);
+            var query = traceql ?? "";
+            return QueryRangeAsync("query_traces", "traces", query, start, end, FormatTraceSearch,
+                range => grafana.SearchTracesAsync(query, range.Start, range.End, TraceSearchFormatter.TraceLimit, TraceSearchFormatter.SpansPerTrace, ct));
         }
-        return RunAsync("query_traces", "traces", traceql ?? "", start, end, async range =>
-        {
-            var response = await grafana.SearchTracesAsync(traceql ?? "", range.Start, range.End, TraceFormatter.SearchLimit, TraceFormatter.SpansPerTrace, ct);
-            return (response, (json, output) => TraceFormatter.FormatSearch(json.GetProperty("traces"), output),
-                (Func<JsonElement, bool>)(json => json.GetProperty("traces").GetArrayLength() == 0));
-        });
+        var id = traceId.Trim();
+        return RecordAsync("query_traces", "trace", $"traceId={id}", range: null, async heading =>
+            ToolResult.FromResponse(heading, range: null, await grafana.GetTraceAsync(id, ct), FormatTrace));
     }
 
-    private async Task<string> RunAsync(
+    // Runs a query over a time range, once the range the model gave is known to be usable.
+    private Task<string> QueryRangeAsync(
         string tool, string kind, string query, string? start, string? end,
-        Func<QueryRange, Task<(BackendResponse Response, Action<JsonElement, OutputBuilder> Format, Func<JsonElement, bool> IsEmpty)>> run,
-        bool usesRange = true)
+        Action<JsonElement, OutputBuilder> format, Func<QueryRange, Task<BackendResponse>> send)
     {
-        var id = recorder.NextCallId();
+        var range = QueryRange.Resolve(start, end, window, out var error);
+        return RecordAsync(tool, kind, query, range, async heading => range is null
+            ? ToolResult.RangeError(heading, error!)
+            : ToolResult.FromResponse(heading, range, await send(range), format));
+    }
+
+    // Gives the call its ID, runs it unless the run has used up its calls, and records the result.
+    private async Task<string> RecordAsync(string tool, string kind, string query, QueryRange? range, Func<string, Task<ToolResult>> run)
+    {
         var stopwatch = Stopwatch.StartNew();
-        string? rangeError = null;
-        var range = usesRange ? QueryRange.Resolve(start, end, window, out rangeError) : new QueryRange(window.Start, window.End);
-        var header = $"{id} {kind}  {query}";
+        var number = recorder.NextCallNumber();
+        var id = $"Q{number}";
+        var heading = $"{id} {kind}  {query}";
 
-        (string Outcome, string Text) result;
-        if (CallNumber(id) > maxCalls)
-        {
-            result = ("limit", $"{header}\nLIMIT: this run's {maxCalls} queries are used up. Answer with what you have found.");
-        }
-        else if (range is null)
-        {
-            result = ("range-error", $"{header}\nRANGE ERROR: {rangeError}");
-        }
-        else
-        {
-            var (response, format, isEmpty) = await run(range);
-            result = Describe(header, usesRange ? range : null, response, format, isEmpty);
-        }
+        var result = number > maxCalls ? ToolResult.LimitReached(heading, maxCalls) : await run(heading);
 
-        recorder.Add(new ToolCall(id, tool, query, usesRange ? range?.ToString() : null, result.Outcome, result.Text, stopwatch.ElapsedMilliseconds));
+        recorder.Add(new ToolCall(id, tool, query, range?.ToString(), result.Outcome, result.Text, stopwatch.ElapsedMilliseconds));
         return result.Text;
     }
 
-    // Turns a backend response into the text the model sees. Kept separate so tests can feed it saved
-    // responses.
-    internal static (string Outcome, string Text) Describe(
-        string header, QueryRange? range, BackendResponse response, Action<JsonElement, OutputBuilder> format, Func<JsonElement, bool> isEmpty)
+    // LogQL has two kinds of query: one returns log lines, the other counts them into series.
+    private static void FormatLogs(JsonElement response, OutputBuilder output)
     {
-        var rangeText = range is null ? "" : $"   range {range} UTC";
-        switch (response.Outcome)
+        var data = response.GetProperty("data");
+        if (data.GetProperty("resultType").GetString() == "streams")
         {
-            case QueryOutcome.Rejected:
-                return ("query-error", $"{header}\nQUERY ERROR from {response.Backend}: {response.Body}\nThe query was not run. Correct it and try again.");
-            case QueryOutcome.Timeout:
-                return ("timeout", $"{header}\nTIMEOUT after {GrafanaClient.QueryTimeout.TotalSeconds:0} s: narrow the selector or the time range.");
-            case QueryOutcome.BackendError:
-                return ("backend-error", $"{header}\nBACKEND ERROR: {response.Body}");
-            case QueryOutcome.NotFound:
-                return ("no-data", $"{header}\nNo data: Tempo has no trace with that ID.");
+            LogFormatter.Format(LogLine.ReadAll(data.GetProperty("result")), output);
         }
-
-        using var json = JsonDocument.Parse(response.Body);
-        if (isEmpty(json.RootElement))
+        else
         {
-            return ("no-data", $"{header}\nNo data: the query is valid but matched nothing" + (range is null ? "." : $" between {QueryRange.Time(range.Start)} and {QueryRange.Time(range.End)} UTC."));
+            FormatMetrics(response, output);
         }
-        var output = new OutputBuilder().Line(header);
-        if (rangeText.Length > 0)
-        {
-            output.Line(rangeText);
-        }
-        format(json.RootElement, output);
-        return ("ok", output.ToString());
     }
 
-    private static int CallNumber(string id) => int.Parse(id.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture);
+    private static void FormatMetrics(JsonElement response, OutputBuilder output) =>
+        SeriesFormatter.Format(MetricSeries.ReadAll(response.GetProperty("data").GetProperty("result")), output);
+
+    private static void FormatTraceSearch(JsonElement response, OutputBuilder output) =>
+        TraceSearchFormatter.Format(FoundTrace.ReadAll(response.GetProperty("traces")), output);
+
+    private static void FormatTrace(JsonElement response, OutputBuilder output) =>
+        TraceTreeFormatter.Format(TraceSpan.ReadAll(response), output);
 }

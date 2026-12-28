@@ -4,22 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace IncidentHero.Agent.Telemetry;
 
-public enum Backend { Loki, Prometheus, Tempo }
-
-public enum QueryOutcome
-{
-    Ok,
-    // The backend refused the query: a syntax error, an unknown function. Body holds its message.
-    Rejected,
-    // Only for a trace ID that Tempo doesn't have.
-    NotFound,
-    Timeout,
-    // Grafana or the backend failed for a reason that isn't the query. Body says what happened.
-    BackendError,
-}
-
-public sealed record BackendResponse(Backend Backend, QueryOutcome Outcome, string Body);
-
 // Sends read-only queries to Loki, Prometheus and Tempo through Grafana's datasource proxy
 // (/api/datasources/proxy/uid/<uid>/<path>), as telemetry.http does. The datasource UIDs and API
 // paths are fixed here: text from the model only ever becomes a query parameter, so it can't reach

@@ -12,29 +12,3 @@ public sealed class AgentOptions
     // Every model the run needs, once each, for the preflight check.
     public IEnumerable<string> Models => new[] { Investigator.Model, Answerer.Model }.Distinct(StringComparer.OrdinalIgnoreCase);
 }
-
-public sealed class OllamaOptions
-{
-    public Uri Endpoint { get; set; } = new("http://localhost:11434");
-}
-
-public sealed class GrafanaOptions
-{
-    public Uri BaseAddress { get; set; } = new("http://localhost:3000");
-}
-
-// The model one agent runs on.
-public class ModelOptions
-{
-    public string Model { get; set; } = "";
-
-    // Sent as Ollama's num_ctx on every request. Ollama's default is far shorter than a run, and it
-    // drops the oldest messages without saying so when a conversation outgrows it.
-    public int ContextLength { get; set; } = 32768;
-}
-
-public sealed class InvestigatorOptions : ModelOptions
-{
-    // How many queries the agent may send in one investigation, rejected ones included.
-    public int MaxToolCalls { get; set; } = 15;
-}

@@ -94,7 +94,7 @@ public sealed class DiagnosisRunnerTests
         try
         {
             var recorder = new RunRecorder();
-            recorder.Add(new ToolCall(recorder.NextCallId(), "query_logs", "{x=\"1\"", "10:00:00 to 10:10:00", "query-error", "Q1 logs ...", 12));
+            recorder.Add(new ToolCall("Q1", "query_logs", "{x=\"1\"", "10:00:00 to 10:10:00", "query-error", "Q1 logs ...", 12));
             var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
 
             var folder = RunWriter.Write(root, Synthetic.Start, Models("qwen3.5:4b", "qwen3:8b"), Window, failed, recorder);

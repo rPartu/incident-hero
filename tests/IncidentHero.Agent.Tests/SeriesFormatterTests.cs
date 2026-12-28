@@ -1,5 +1,6 @@
 using System.Text.Json;
-using IncidentHero.Agent.Tools;
+using IncidentHero.Agent.Telemetry.Results;
+using IncidentHero.Agent.Tools.Formatting;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -7,8 +8,8 @@ public sealed class SeriesFormatterTests
 {
     private static string Format(JsonElement result)
     {
-        var output = new OutputBuilder();
-        SeriesFormatter.Format(result, output);
+        var output = new OutputBuilder("Q1");
+        SeriesFormatter.Format(MetricSeries.ReadAll(result), output);
         return output.ToString();
     }
 

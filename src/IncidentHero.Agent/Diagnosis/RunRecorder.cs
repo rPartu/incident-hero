@@ -6,6 +6,7 @@ public sealed class RunRecorder
 {
     private readonly Lock _gate = new();
     private readonly List<ToolCall> _calls = [];
+    private int _issued;
 
     public IReadOnlyList<ToolCall> Calls
     {
@@ -18,14 +19,12 @@ public sealed class RunRecorder
         }
     }
 
-    private int _issued;
-
-    // Hands out Q1, Q2, ... in the order _calls start.
-    public string NextCallId()
+    // Hands out 1, 2, ... in the order calls start.
+    public int NextCallNumber()
     {
         lock (_gate)
         {
-            return $"Q{++_issued}";
+            return ++_issued;
         }
     }
 
@@ -39,6 +38,3 @@ public sealed class RunRecorder
 
     public string? OutputOf(string callId) => Calls.FirstOrDefault(call => string.Equals(call.Id, callId, StringComparison.OrdinalIgnoreCase))?.Output;
 }
-
-// Outcome is one of: ok, no-data, query-error, timeout, range-error, backend-error, limit.
-public sealed record ToolCall(string Id, string Tool, string Query, string? Range, string Outcome, string Output, long DurationMs);

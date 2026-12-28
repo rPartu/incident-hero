@@ -211,6 +211,11 @@ The 12 spaced values carry the shape (a rise, a sawtooth) without the tool havin
   out. More than 3 consecutive siblings with the same operation collapse to the first, the last,
   and `… 7 more like this`.
 
+The code has two steps, in separate folders. `Telemetry/Results/` reads each backend's JSON into
+plain records (`LogLine`, `MetricSeries`, `FoundTrace`, `TraceSpan`). `Tools/Formatting/` turns those
+records into text and never sees JSON, with one formatter per kind of result, each showing a sample
+of its output in a comment. `TelemetryTools` only connects the two.
+
 All three tools share one `OutputBuilder`, which:
 - puts the call ID and the query on the first line;
 - keeps a 6,000-character cap (about 1,500 tokens), adding rows in order until the next would pass

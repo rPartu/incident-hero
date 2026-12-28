@@ -111,7 +111,7 @@ public sealed class TelemetryToolsTests
     {
         var response = new BackendResponse(Backend.Loki, outcome, outcome == QueryOutcome.BackendError ? "Loki answered 502" : "");
 
-        var (_, text) = TelemetryTools.Describe("Q1 logs  {}", null, response, (_, _) => { }, _ => false);
+        var text = ToolResult.FromResponse("Q1 logs  {}", range: null, response, (_, _) => { }).Text;
 
         Assert.EndsWith(expected, text, StringComparison.Ordinal);
     }

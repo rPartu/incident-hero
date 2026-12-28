@@ -2,8 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-public sealed record InventedEvidence(string CallId, string Quote, string Reason);
-
 // Checks each piece of evidence against the run: its call must exist, and its quote must appear in
 // that call's output (whitespace collapsed, case ignored). This is what makes "no invented evidence"
 // mechanical: a call ID alone would let the model attach any claim to any call.

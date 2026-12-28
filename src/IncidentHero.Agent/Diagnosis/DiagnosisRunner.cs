@@ -7,18 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-public sealed record TokenUsage(long? Input, long? Output);
-
-public sealed record RunResult(
-    Diagnosis? Diagnosis,
-    string? Failure,
-    string? RawAnswer,
-    string Findings,
-    IReadOnlyList<InventedEvidence> InventedEvidence,
-    TokenUsage InvestigationTokens,
-    TokenUsage AnswerTokens,
-    TimeSpan Duration);
-
 // One diagnosis, in two calls to the model:
 //   1. the investigation: the investigator agent, with the query tools, until it answers without a
 //      tool call;
