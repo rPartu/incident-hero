@@ -107,6 +107,21 @@ dependency-slow) means nothing. What it showed:
   had no telemetry. "No data" now also says to check the names.
 - **It read a request rate of 15 per second as a latency of 15 ms.** Not addressed; to watch in the Check.
 
+## 5.1 Second live run (2026-12-28, healthy lab, `--window 5m`, after the fixes above)
+
+224 s, 15 queries (1 rejected) and 6 more refused past the limit; the largest output was 5,554
+characters. The call IDs now have the right form. What it showed:
+- **2 of the 3 flagged quotes were real.** The model left out a line in the middle of a table, and the
+  check wanted one unbroken piece of text. It now checks line by line. The third was rightly flagged:
+  the text is from Q11, but the model cited Q10.
+- **It misread the trace that mattered.** Q8 found payments of 0.6 to 1.2 s, in bursts at 17:15:22 and
+  17:16:13. In the one it opened (Q11), the ledger-api INSERT took 1,050 ms of the 1,168 ms, but the
+  findings say the database calls took 1 to 2 ms. Not addressed; to watch in the Check.
+- **The baseline was the lab starting up.** Payments climbed from 0.2 to 20 per second through it, and
+  the database p95 was 160 ms on average against 5 ms after. The model took that for a sign of trouble. The lab has to
+  be running for longer than the window and the baseline together.
+- **4 of the 15 queries looked for errors or warnings one service at a time**, although one query can cover all.
+
 ## Checks run here
 
 - `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four

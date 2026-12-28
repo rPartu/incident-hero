@@ -2,9 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-// Checks each piece of evidence against the run: its call must exist, and its quote must appear in
-// that call's output (whitespace collapsed, case ignored). This is what makes "no invented evidence"
-// mechanical: a call ID alone would let the model attach any claim to any call.
+// Checks each piece of evidence against the run: its call must exist, and every line of its quote must
+// appear in that call's output (whitespace collapsed, case ignored). Lines are checked one by one
+// because models skip lines when they quote a table: that shortens the evidence, it doesn't invent any.
+// This is what makes "no invented evidence" mechanical: a call ID alone would let the model attach any
+// claim to any call.
 public static partial class CitationVerifier
 {
     public static IReadOnlyList<InventedEvidence> Find(Diagnosis diagnosis, RunRecorder recorder) =>
@@ -24,7 +26,15 @@ public static partial class CitationVerifier
         {
             return "no quote";
         }
-        return Normalise(output).Contains(Normalise(evidence.Quote.Trim().Trim('"', '`')), StringComparison.Ordinal) ? null : "quote not found in the call's output";
+        return QuotesOnly(output, evidence.Quote) ? null : "quote not found in the call's output";
+    }
+
+    private static bool QuotesOnly(string output, string quote)
+    {
+        var source = Normalise(output);
+        return quote.Trim().Trim('"', '`')
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .All(line => source.Contains(Normalise(line), StringComparison.Ordinal));
     }
 
     private static string Normalise(string text) => Whitespace().Replace(text.Trim(), " ").ToLowerInvariant();

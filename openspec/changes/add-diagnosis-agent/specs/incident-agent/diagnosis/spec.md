@@ -62,7 +62,7 @@ as JSON.
 ### Requirement: Evidence cites a query and quotes its result
 Each piece of evidence SHALL cite the ID of the tool call it comes from and quote the value or text
 it relies on. After the run, each citation SHALL be checked: evidence whose call doesn't exist, or
-whose quote doesn't appear in that call's output, SHALL be flagged as invented.
+whose quote has a line that doesn't appear in that call's output, SHALL be flagged as invented.
 
 #### Scenario: Evidence the tools returned
 - **WHEN** every piece of evidence cites a call of the run and quotes text found in that call's output

@@ -244,7 +244,8 @@ dotnet run --project src/IncidentHero.Agent -- diagnose --window 10m
 
 `--window` is how far back from now to look (10 minutes if left out); `--from <time> --to <time>`
 gives a fixed range instead. The same length just before the window is the baseline the agent
-compares against. Each run is saved in `artifacts/runs/<time>/` (ignored by git):
+compares against, so let the lab run for more than twice the window first: otherwise the baseline is
+the lab starting up. Each run is saved in `artifacts/runs/<time>/` (ignored by git):
 `diagnosis.json`, and `run.json` with every query the agent sent, exactly what it got back, how many
 queries the backends rejected, tokens and duration. Evidence the agent cites that isn't in the
 output of the query it names is listed under `inventedEvidence`.

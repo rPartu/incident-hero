@@ -64,7 +64,7 @@
 
 ## 7. Check
 
-- [ ] 7.1 Run the proposal's Check on the machine from 1.3, with provider-timeouts: apply, start the lab from the workspace, trigger, wait 5 minutes, `diagnose --window 10m`, then `reset`. Record in `notes.md` the diagnosis, the number of tool calls and how many were rejected queries, tokens, duration, the largest tool output in characters, and whether the component and category match decision 11's intent. Verify:
+- [ ] 7.1 Run the proposal's Check on the machine from 1.3, with provider-timeouts: apply, start the lab from the workspace, wait 20 minutes so that the baseline is healthy traffic, trigger, wait 5 minutes, `diagnose --window 10m`, then `reset`. Record in `notes.md` the diagnosis, the number of tool calls and how many were rejected queries, tokens, duration, the largest tool output in characters, and whether the component and category match decision 11's intent. Verify:
   - the run saved `diagnosis.json` and `run.json`, with a category from the list;
   - `inventedEvidence` is empty, or the notes list what was invented;
   - no tool output in `run.json` is over 6,000 characters;

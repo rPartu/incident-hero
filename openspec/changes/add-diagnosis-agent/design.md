@@ -319,8 +319,8 @@ exact text returned, how long it took) into a
 depend on MAF's internals. Token counts come from `AgentResponse.Usage` of both calls.
 
 At the end, each piece of evidence is checked: its `CallId` must be a call of this run, and its
-`Quote` must appear in that call's output, compared after collapsing whitespace and ignoring
-case. Anything that fails is listed under `inventedEvidence` with the reason (no such call, or
+`Quote` must appear in that call's output, line by line, compared after collapsing whitespace and
+ignoring case. (Line by line because the model skips lines when it quotes a table.) Anything that fails is listed under `inventedEvidence` with the reason (no such call, or
 quote not found). A quote is what makes this mechanical: with free-form queries there are no
 fixed row IDs to cite, and "Q3" alone would let the model attach any claim to any call.
 
