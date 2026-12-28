@@ -44,7 +44,7 @@
 - [x] 4.3 `query_traces`: TraceQL search, and trace by ID as a tree (decision 8). Unit tests from fixtures: search listing ordered by duration, a tree built from `parentSpanId`, resource attributes left out, more than 3 like siblings collapsed. Verify:
   - the tests pass;
   - a trace ID from a dev lab log line prints a tree that matches what Grafana shows for it.
-- [x] 4.4 Add the lab test class from decision 16: one good and one broken query per tool against an Aspire test lab. Verify:
+- [x] 4.4 Add the lab test class from decision 16: each tool gets data back from an Aspire test lab. Verify:
   - the lab tests pass, and `dotnet test` passes for the whole solution.
 
 ## 5. The agent, its answer and its record

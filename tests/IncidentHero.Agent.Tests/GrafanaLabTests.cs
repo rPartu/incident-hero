@@ -7,9 +7,9 @@ using IncidentHero.Agent.Tools;
 
 namespace IncidentHero.Agent.Tests;
 
-// The three tools against a real lab, started through the AppHost: one query of each kind that should
-// return data, and one broken query of each kind that should return the backend's error. Needs
-// Docker, not Ollama.
+// Our three tools against a real lab, started through the AppHost: that they ask Grafana in the right
+// way (addresses, datasources, parameters) and can read what comes back. How the backends judge a
+// query is theirs to test; how we report a refusal is in TelemetryToolsTests. Needs Docker, not Ollama.
 public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<GrafanaLabTests.Lab>
 {
     // Services export metrics about once a minute, so the first series can take a while to land.
@@ -60,42 +60,32 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
     }
 
     [Fact]
-    public async Task Logs_answer_a_log_query_a_metric_query_and_report_a_broken_one()
+    public async Task Logs_answer_a_log_query_and_a_metric_query()
     {
         var lines = await UntilOkAsync(() => Tools.QueryLogs("""{service_name="payments-api"}"""));
         Assert.Contains("payments-api info", lines, StringComparison.Ordinal);
 
         var counts = await UntilOkAsync(() => Tools.QueryLogs("""sum by (detected_level) (count_over_time({service_name="payments-api"}[1m]))"""));
         Assert.Contains("series", counts, StringComparison.Ordinal);
-
-        var broken = await Tools.QueryLogs("""{service_name="payments-api" |= "x" """, ct: TestContext.Current.CancellationToken);
-        Assert.Contains("QUERY ERROR from Loki: parse error", broken, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Metrics_answer_a_query_and_report_a_broken_one()
+    public async Task Metrics_answer_a_query()
     {
         // A plain counter: with no load generator and a one-minute export interval, a rate over [1m]
         // can stay empty for minutes.
         var counts = await UntilOkAsync(() => Tools.QueryMetrics("sum by (service_name, http_route) (http_server_request_duration_seconds_count)"));
         Assert.Contains("/payments", counts, StringComparison.Ordinal);
-
-        var broken = await Tools.QueryMetrics("ratee(http_server_request_duration_seconds_count[1m])", ct: TestContext.Current.CancellationToken);
-        Assert.Contains("QUERY ERROR from Prometheus:", broken, StringComparison.Ordinal);
-        Assert.Contains("ratee", broken, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Traces_answer_a_search_open_a_trace_and_report_a_broken_one()
+    public async Task Traces_answer_a_search_and_open_a_trace()
     {
         var search = await UntilOkAsync(() => Tools.QueryTraces("""{resource.service.name="payments-api" && span.http.route="/payments"}"""));
         var traceId = search.Split('\n').First(line => line.StartsWith("trace ", StringComparison.Ordinal)).Split(' ')[1];
 
         var tree = await Tools.QueryTraces(traceId: traceId, ct: TestContext.Current.CancellationToken);
         Assert.Contains("payments-api server \"POST /payments\"", tree, StringComparison.Ordinal);
-
-        var broken = await Tools.QueryTraces("""{span.http.route = }""", ct: TestContext.Current.CancellationToken);
-        Assert.Contains("QUERY ERROR from Tempo: invalid TraceQL query", broken, StringComparison.Ordinal);
     }
 
     // Polls a tool until its call comes back "ok" (data, not "no data"), and returns that output.

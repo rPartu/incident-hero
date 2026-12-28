@@ -371,11 +371,12 @@ missing model the `ollama pull` command, and exits with code 1.
   throws.
 - **The agent loop**, with a scripted fake `IChatClient` that asks for a tool call and then
   answers with a diagnosis with one quote that is in the cited call's output, one that isn't, and
-one citing a call that doesn't exist. It checks the run record, the
+  one citing a call that doesn't exist. It checks the run record, the
   invented-evidence list and the failed-format path. No model needed.
 - **The tools against the lab**, in a class using the Aspire testing host, like the integration
-  tests: post a payment, then run one LogQL, one PromQL and one TraceQL query and get data back,
-  and one broken query of each and get the backend's error back. It needs Docker, not Ollama.
+  tests: post a payment, then run one LogQL, one PromQL and one TraceQL query and get data back.
+  Broken queries are left to the unit tests, from recorded responses: how the backends
+  judge a query is theirs to test. It needs Docker, not Ollama.
 
 Nothing in CI needs Ollama. A run against a real model happens only in the Check.
 
