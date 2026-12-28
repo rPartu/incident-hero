@@ -16,7 +16,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205175741_AddSettlement";
+    public override string LastMigrationId => "20261224210739_AddEntryStatus";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -54,6 +54,10 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("SettledAtUtc")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text");
+
                 b.HasKey("Id");
 
                 b.HasIndex("AccountId");
@@ -62,6 +66,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("IdempotencyKey")
                     .IsUnique();
+
+                b.HasIndex("Status", "CreatedAtUtc");
 
                 b.ToTable("entries");
             });

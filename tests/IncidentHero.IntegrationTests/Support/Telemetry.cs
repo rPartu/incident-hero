@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace IncidentHero.IntegrationTests.Support;
 
 // Queries the lab's telemetry through Grafana's datasource proxy, as the runbooks do: LogQL against
-// Loki, and trace lookups against Tempo. Telemetry is exported in batches and takes a moment to
+// Loki, PromQL against Prometheus, and trace lookups against Tempo. Telemetry is exported in batches and takes a moment to
 // land, so each check waits for it.
 public sealed class Telemetry(HttpClient grafana) : IDisposable
 {
@@ -17,6 +17,14 @@ public sealed class Telemetry(HttpClient grafana) : IDisposable
             $"a log line in Loki for {logQl}",
             async () => HasResults(await GetOrEmptyAsync(
                 $"/api/datasources/proxy/uid/loki/loki/api/v1/query_range?query={Uri.EscapeDataString(logQl)}&since=15m")),
+            interval: Interval);
+
+    // Waits until an instant PromQL query returns a series whose value satisfies the condition.
+    public Task WaitForMetricAsync(string promQl, Func<double, bool> condition, string what) =>
+        Eventually.UntilAsync(
+            $"{what} in Prometheus for {promQl}",
+            async () => Values(await GetOrEmptyAsync(
+                $"/api/datasources/proxy/uid/prometheus/api/v1/query?query={Uri.EscapeDataString(promQl)}")).Any(condition),
             interval: Interval);
 
     // Waits until the trace holds exactly count client spans whose attributes mention urlPath.
@@ -48,6 +56,17 @@ public sealed class Telemetry(HttpClient grafana) : IDisposable
         using var json = JsonDocument.Parse(lokiResponse);
         return json.RootElement.TryGetProperty("data", out var data)
             && data.GetProperty("result").GetArrayLength() > 0;
+    }
+
+    // The values of an instant query's series. Prometheus sends each one as [time, "value"].
+    private static double[] Values(string prometheusResponse)
+    {
+        using var json = JsonDocument.Parse(prometheusResponse);
+        return json.RootElement.TryGetProperty("data", out var data)
+            ? data.GetProperty("result").EnumerateArray()
+                .Select(series => double.Parse(series.GetProperty("value")[1].GetString()!, System.Globalization.CultureInfo.InvariantCulture))
+                .ToArray()
+            : [];
     }
 
     // Counts client spans whose attributes mention urlPath, wherever they sit in Tempo's response.

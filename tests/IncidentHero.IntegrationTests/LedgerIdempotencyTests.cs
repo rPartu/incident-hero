@@ -25,6 +25,7 @@ public sealed class LedgerIdempotencyTests(AppHostFixture fixture)
         }));
 
         Assert.Single(entryIds.Distinct());
+        Assert.Equal(HttpStatusCode.OK, await ledger.MoveEntryAsync(entryIds[0], "Completed"));
         Assert.Equal(500, (await ledger.GetBalanceAsync(accountId)).Balances["GBP"]);
     }
 }

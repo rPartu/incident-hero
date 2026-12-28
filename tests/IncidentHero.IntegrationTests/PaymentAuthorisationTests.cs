@@ -58,6 +58,36 @@ public sealed class PaymentAuthorisationTests(AppHostFixture fixture) : IClassFi
     }
 
     [Fact]
+    public async Task A_retry_after_the_provider_failed_completes_the_pending_payment_once()
+    {
+        using var provider = await ProviderAdmin.CreateClientAsync(fixture);
+        using var payments = fixture.App.CreateHttpClient("payments-api");
+        using var ledger = fixture.App.CreateHttpClient("ledger-api");
+        var accountId = Payments.NewAccountId();
+        var idempotencyKey = Guid.NewGuid().ToString();
+
+        var mappingId = await ProviderAdmin.AddAuthorizeMappingAsync(provider, statusCode: 503, delayMilliseconds: 0);
+        try
+        {
+            using var failed = await payments.SendAsync(Payments.Request(accountId, 400, idempotencyKey), TestContext.Current.CancellationToken);
+            Assert.True((int)failed.StatusCode >= 500, $"Got {failed.StatusCode}.");
+        }
+        finally
+        {
+            await ProviderAdmin.RemoveMappingAsync(provider, mappingId);
+        }
+
+        var pending = await ledger.FindEntryAsync(idempotencyKey);
+        Assert.Equal("Pending", pending?.Status);
+
+        using var retried = await payments.SendAsync(Payments.Request(accountId, 400, idempotencyKey), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Created, retried.StatusCode);
+        Assert.Equal(pending!.EntryId, (await retried.ReadPaymentAsync()).PaymentId);
+        Assert.Equal(400, (await ledger.GetBalanceAsync(accountId)).Balances["GBP"]);
+    }
+
+    [Fact]
     public async Task Invalid_payments_never_reach_the_provider()
     {
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
