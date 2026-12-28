@@ -122,6 +122,14 @@ characters. The call IDs now have the right form. What it showed:
   be running for longer than the window and the baseline together.
 - **4 of the 15 queries looked for errors or warnings one service at a time**, although one query can cover all.
 
+## 7.1 First try (2026-12-28, provider-timeouts): Ollama stalled
+
+The agent showed "Investigating..." and nothing else for minutes. `ollama ps` showed the model fully on
+the GPU. Ollama's log showed that it read a 4,885-token prompt at 19:23:16 and had generated
+nothing by 19:28; the request before it had slowed from 41 to 8 tokens a second. The cause isn't known.
+The stopped run saved nothing. Since then a run prints each query as it runs, is saved however it ends,
+limits each model turn to 4,096 tokens, and gives up on a request to Ollama after 5 minutes.
+
 ## Checks run here
 
 - `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four

@@ -81,6 +81,10 @@ used and the duration.
 - **WHEN** a diagnosis has finished
 - **THEN** its run record holds every tool call in order with its query and full output, the model names, the token counts and how long the run took
 
+#### Scenario: A run that is stopped or fails
+- **WHEN** a run is stopped, or the model server fails during it
+- **THEN** its run record is still saved, with the reason and every tool call made until then, and there is no diagnosis
+
 #### Scenario: Counting rejected queries
 - **WHEN** some of a run's queries were rejected by a backend
 - **THEN** the run record counts them, per tool, and marks each one

@@ -62,6 +62,8 @@ catch (HttpRequestException ex)
 }
 
 Console.WriteLine("Investigating...");
+var recorder = host.Services.GetRequiredService<RunRecorder>();
+recorder.CallRecorded += call => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {call.Id} {call.Tool} {call.Outcome}: {call.Query.ReplaceLineEndings(" ")}");
 RunResult result;
 try
 {
@@ -69,10 +71,14 @@ try
 }
 catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
 {
-    return Fail($"Ollama at {options.Ollama.Endpoint} failed: {ex.Message}\nIs it running, with the model pulled? See the README.");
+    result = RunResult.Stopped($"Ollama at {options.Ollama.Endpoint} failed: {ex.Message}\nIs it running, with the model pulled? See the README.", DateTimeOffset.UtcNow - startedAt);
+}
+catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+{
+    result = RunResult.Stopped("Stopped with Ctrl+C.", DateTimeOffset.UtcNow - startedAt);
 }
 
-var recorder = host.Services.GetRequiredService<RunRecorder>();
+// Saved however the run ended: the queries of a run that failed show how far it got.
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
 Console.WriteLine();

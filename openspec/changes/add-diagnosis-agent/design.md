@@ -80,8 +80,8 @@ what the agent is looking for.
 "Agent": {
   "Ollama": { "Endpoint": "http://localhost:11434" },
   "Grafana": { "BaseAddress": "http://localhost:3000" },
-  "Investigator": { "Model": "qwen3.5:4b", "ContextLength": 32768, "MaxToolCalls": 15 },
-  "Answerer": { "Model": "qwen3.5:4b", "ContextLength": 32768 }
+  "Investigator": { "Model": "qwen3.5:4b", "ContextLength": 32768, "MaxOutputTokens": 4096, "MaxToolCalls": 15 },
+  "Answerer": { "Model": "qwen3.5:4b", "ContextLength": 32768, "MaxOutputTokens": 4096 }
 }
 ```
 Each agent (decision 9) has its own section, so the two can run different models. They share one
@@ -103,6 +103,11 @@ decides it is weights plus context:
 
 Task 1.3 tries `qwen3.5:4b` and `qwen3:8b` with the same sample and keeps the one that does
 better. Comparing models properly is Phase 2.
+
+`MaxOutputTokens` (4,096) limits what the model writes in one turn, its thinking included. Ollama sets
+no limit by default, so a model that starts repeating itself would write until the request times out.
+A turn cut off this way ends the investigation, or fails the answer; either way the run is saved.
+A request to Ollama times out after 5 minutes, which a working model stays well inside.
 
 `ContextLength` is sent on every request as Ollama's `num_ctx` option. Ollama's own default is much
 shorter than a run needs, and when the conversation outgrows it Ollama drops the oldest messages

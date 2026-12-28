@@ -24,11 +24,12 @@ public static class AgentServices
 
         // One Ollama client for both agents; each agent names its own model on every request.
         // An answer comes back whole, not streamed, and a small GPU can take minutes over one, so the
-        // usual 100-second limit is too short.
+        // usual 100-second limit is too short. MaxOutputTokens keeps a working model well inside this one, so
+        // reaching it means that Ollama has stalled.
         services.AddSingleton<IChatClient>(provider => new OllamaApiClient(new HttpClient
         {
             BaseAddress = Options(provider).Ollama.Endpoint,
-            Timeout = TimeSpan.FromMinutes(10),
+            Timeout = TimeSpan.FromMinutes(5),
         }));
 
         services.AddSingleton<RunRecorder>();

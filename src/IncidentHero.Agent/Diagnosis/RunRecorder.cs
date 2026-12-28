@@ -8,6 +8,9 @@ public sealed class RunRecorder
     private readonly List<ToolCall> _calls = [];
     private int _issued;
 
+    // Raised after each call, so the console can show the run's progress.
+    public event Action<ToolCall>? CallRecorded;
+
     public IReadOnlyList<ToolCall> Calls
     {
         get
@@ -34,6 +37,7 @@ public sealed class RunRecorder
         {
             _calls.Add(call);
         }
+        CallRecorded?.Invoke(call);
     }
 
     public string? OutputOf(string callId) => Calls.FirstOrDefault(call => string.Equals(call.Id, callId, StringComparison.OrdinalIgnoreCase))?.Output;
