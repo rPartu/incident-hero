@@ -2,3 +2,5 @@
 *.cs text diff=csharp
 *.sln text eol=crlf
 *.sh text eol=lf
+# git apply needs the patches with the line endings they were made with, on Windows too.
+*.patch text eol=lf
