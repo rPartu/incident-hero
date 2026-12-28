@@ -25,10 +25,11 @@ Every tool's description takes context. The five take about 9,000 characters.
 ### 3. One wrapper around each tool (`RecordedTool`)
 The diagnosis must cite calls, and the citations are checked against what the model really saw. So the
 wrapper gives each call its ID, records the arguments and the exact text, refuses calls past
-`MaxToolCalls`, and cuts results at 6,000 characters. Errors come back as text, so the model can fix its query.
+`MaxToolCalls`, and cuts results at 6,000 characters. It knows nothing about MCP: `QueryTool` makes the call,
+fills in the defaults and turns errors into text, so the model can fix its query.
 
 ### 4. Defaults for what the model leaves out
-The server's defaults cover the last hour. The wrapper fills in the incident window, a step that gives
+The server's defaults cover the last hour. `QueryTool` fills in the incident window, a step that gives
 about 20 points per series, 10 log lines in the compact format, and 5 traces.
 
 ### 5. Loki does the folding
