@@ -56,7 +56,7 @@ provider or ledger-api.
 ### Requirement: Ledger failure is not reported as success
 payments-api SHALL respond with a server error when ledger-api cannot record or complete the
 entry, so a client never sees success for a payment the ledger does not count. An entry left
-`Pending` by such a failure is voided later, as the reconciliation requirements describe.
+`Pending` by such a failure is voided later, as the voiding requirements describe.
 
 #### Scenario: Ledger unavailable
 - **WHEN** a client posts a valid payment and ledger-api does not respond successfully to the first write, after any retries
@@ -120,7 +120,7 @@ settled or counted in the balance.
 
 #### Scenario: Recent pending entry
 - **WHEN** an entry has been `Pending` for less than the cut-off
-- **THEN** the reconciler leaves it `Pending`
+- **THEN** payments-api leaves it `Pending`
 
 ### Requirement: A failed void is retried
 payments-api SHALL keep an entry `Voiding` when the provider's void fails, and SHALL try the void
@@ -141,11 +141,11 @@ without calling the provider.
 - **THEN** payments-api responds 409 with a problem description saying a new key is needed
 - **AND** the provider receives no authorisation request
 
-### Requirement: Reconciliation is visible in payments-api's telemetry
+### Requirement: Voiding is visible in payments-api's telemetry
 payments-api SHALL export the number of `Pending` and `Voiding` entries as a metric, and SHALL log
 each entry it voids and each void that fails, with the entry ID and idempotency key.
 
 #### Scenario: An orphan is voided
-- **WHEN** an entry is left `Pending` and the reconciler voids it
+- **WHEN** an entry is left `Pending` and payments-api voids it
 - **THEN** the unfinished-entries metric rises above zero and then falls back to zero
 - **AND** payments-api has logged the void with the entry ID

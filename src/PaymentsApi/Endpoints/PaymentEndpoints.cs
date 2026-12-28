@@ -11,11 +11,11 @@ namespace PaymentsApi.Endpoints;
 public static class PaymentEndpoints
 {
     // Accepts a payment as a small saga: record a pending ledger entry, ask the provider to authorise
-    // it, then complete the entry. If any step after the first fails, the entry stays pending and the
-    // reconciler later voids it at the provider and in the ledger, so the books match the error the
-    // client was given. The client's Idempotency-Key is passed to the ledger and the provider
-    // unchanged, so resubmitting a payment reuses its entry instead of recording it twice. The
-    // payment ID is the ledger entry ID.
+    // it, then complete the entry. If any step after the first fails, the entry stays pending and
+    // PendingPaymentVoider later voids it at the provider and in the ledger, so the books match the
+    // error the client was given. The client's Idempotency-Key is passed to the ledger and the
+    // provider unchanged, so resubmitting a payment reuses its entry instead of recording it twice.
+    // The payment ID is the ledger entry ID.
     public static void MapPaymentEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/payments", async (
@@ -83,7 +83,7 @@ public static class PaymentEndpoints
 
             if (!completed)
             {
-                // The reconciler claimed the entry while this request was still running.
+                // The voider claimed the entry while this request was still running.
                 logger.LogWarning("Payment {PaymentId} was cancelled before it could complete", entry.EntryId);
                 return PaymentCancelled(idempotencyKey!);
             }

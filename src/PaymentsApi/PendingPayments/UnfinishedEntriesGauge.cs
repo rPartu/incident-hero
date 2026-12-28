@@ -1,21 +1,21 @@
 using System.Diagnostics.Metrics;
 
-namespace PaymentsApi.Reconciliation;
+namespace PaymentsApi.PendingPayments;
 
-// Exports how many payments are unfinished, so a reconciler that falls behind shows in Grafana.
-// The gauge reports the counts from the reconciler's last run whenever OpenTelemetry collects it.
-public sealed class ReconciliationMetrics
+// Exports how many payments are unfinished, so a voider that falls behind shows in Grafana.
+// The gauge reports the counts from the voider's last run whenever OpenTelemetry collects it.
+public sealed class UnfinishedEntriesGauge
 {
-    public const string MeterName = "PaymentsApi.Reconciliation";
+    public const string MeterName = "PaymentsApi.PendingPayments";
 
     private long _pending;
     private long _voiding;
 
-    public ReconciliationMetrics(IMeterFactory meterFactory)
+    public UnfinishedEntriesGauge(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create(MeterName);
         meter.CreateObservableGauge(
-            "payments.reconciliation.unfinished_entries",
+            "payments.unfinished_entries",
             () => new[]
             {
                 new Measurement<long>(Interlocked.Read(ref _pending), new KeyValuePair<string, object?>("status", "pending")),

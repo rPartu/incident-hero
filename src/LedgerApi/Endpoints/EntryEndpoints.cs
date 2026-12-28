@@ -104,7 +104,7 @@ public static class EntryEndpoints
             return Results.Ok(new SettlementResponse(settled.Id, Settled: true, settled.Status));
         });
 
-        // Lists the entries that have had a status for longer than an age, so the reconciler can find
+        // Lists the entries that have had a status for longer than an age, so the voider can find
         // payments that never finished. An age of zero lists every entry with that status.
         app.MapGet("/entries", (EntryStatus status, int olderThanSeconds, ILedgerStore store) =>
         {

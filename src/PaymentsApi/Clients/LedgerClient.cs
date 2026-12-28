@@ -42,9 +42,9 @@ public sealed class LedgerClient(HttpClient http)
     }
 
     // Entries that have had the status for longer than the given age.
-    public async Task<IReadOnlyList<ListedEntry>> ListAsync(string status, TimeSpan olderThan, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<EntrySummary>> ListAsync(string status, TimeSpan olderThan, CancellationToken cancellationToken)
     {
-        var entries = await http.GetFromJsonAsync<ListedEntry[]>(
+        var entries = await http.GetFromJsonAsync<EntrySummary[]>(
             $"/entries?status={status}&olderThanSeconds={(int)olderThan.TotalSeconds}", cancellationToken);
         return entries!;
     }

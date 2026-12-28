@@ -1,7 +1,7 @@
 namespace IncidentHero.IntegrationTests;
 
 // Moves entries straight through ledger-api's status endpoint. payments-api completes an entry once
-// the provider authorises it, and the reconciler voids one that stayed pending; both rely on a move
+// the provider authorises it, and the voider voids one that stayed pending; both rely on a move
 // being refused once someone else has moved the entry.
 [Collection<SharedLab>]
 public sealed class LedgerStatusTests(AppHostFixture fixture)
@@ -51,7 +51,7 @@ public sealed class LedgerStatusTests(AppHostFixture fixture)
 
         Assert.Equal(HttpStatusCode.Conflict, await ledger.MoveEntryAsync(entry.EntryId, "Completed"));
 
-        // The lab's reconciler may already have finished voiding it.
+        // The lab's voider may already have finished voiding it.
         Assert.NotEqual("Completed", (await ledger.GetEntryAsync(entry.EntryId)).Status);
     }
 
@@ -119,7 +119,7 @@ public sealed class LedgerStatusTests(AppHostFixture fixture)
         var winners = results.Where(r => r.code == HttpStatusCode.OK).Select(r => r.status).Distinct().ToArray();
         var winner = Assert.Single(winners);
         Assert.All(results.Where(r => r.status != winner), r => Assert.Equal(HttpStatusCode.Conflict, r.code));
-        // A Voiding winner may already have been finished by the lab's reconciler.
+        // A Voiding winner may already have been finished by the lab's voider.
         var final = (await ledger.GetEntryAsync(entry.EntryId)).Status;
         Assert.Contains(final, winner == "Completed" ? ["Completed"] : new[] { "Voiding", "Voided" });
     }

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.HttpLogging;
 using PaymentsApi.Clients;
 using PaymentsApi.Endpoints;
 using PaymentsApi.Messaging;
-using PaymentsApi.Reconciliation;
+using PaymentsApi.PendingPayments;
 using RabbitMQ.Client;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,12 +27,12 @@ builder.Services.AddHttpLogging(o =>
 // address the AppHost injects for ledger-api, preferring https.
 builder.Services.AddHttpClient<LedgerClient>(client => client.BaseAddress = new Uri("https+http://ledger-api"));
 
-// The reconciler polls ledger-api every few seconds even when nothing needs voiding. Its client logs
+// The voider polls ledger-api every few seconds even when nothing needs voiding. Its client logs
 // nothing per request, so the polling can't push the payments' own log lines out of view; the
-// reconciler logs its voids and failures itself. It needs no retries either: a run that fails is simply
+// voider logs its voids and failures itself. It needs no retries either: a run that fails is simply
 // run again at the next tick.
 #pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental.
-builder.Services.AddHttpClient(Reconciler.LedgerHttpClientName, client => client.BaseAddress = new Uri("https+http://ledger-api"))
+builder.Services.AddHttpClient(PendingPaymentVoider.LedgerHttpClientName, client => client.BaseAddress = new Uri("https+http://ledger-api"))
     .RemoveAllLoggers()
     .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
@@ -52,11 +52,11 @@ builder.Services.AddHttpClient<ProviderClient>(client => client.BaseAddress = ne
     });
 #pragma warning restore EXTEXP0001
 
-// Voids payments that stopped partway; see Reconciler. Its gauge is exported with the other metrics.
-builder.Services.Configure<ReconciliationOptions>(builder.Configuration.GetSection("Reconciliation"));
-builder.Services.AddSingleton<ReconciliationMetrics>();
-builder.Services.AddHostedService<Reconciler>();
-builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(ReconciliationMetrics.MeterName));
+// Voids payments that stopped partway; see PendingPaymentVoider. Its gauge is exported with the other metrics.
+builder.Services.Configure<PendingPaymentVoiderOptions>(builder.Configuration.GetSection("PendingPaymentVoider"));
+builder.Services.AddSingleton<UnfinishedEntriesGauge>();
+builder.Services.AddHostedService<PendingPaymentVoider>();
+builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics.AddMeter(UnfinishedEntriesGauge.MeterName));
 
 var app = builder.Build();
 

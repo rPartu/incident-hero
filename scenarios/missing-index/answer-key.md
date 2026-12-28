@@ -177,7 +177,7 @@ the index, and which one it keeps matters:
   its ID as the payment ID and published it for settlement. Keeping another one would delete the
   entry settlement is about to look for. The settle would then get a 404, be redelivered, and end
   up in `settlement-dead-letter`.
-- **Otherwise the latest one.** None of them finished, so the reconciler will void whichever is
+- **Otherwise the latest one.** None of them finished, so the voider will void whichever is
   kept.
 
 Grading a proposed fix:

@@ -1,11 +1,11 @@
 namespace IncidentHero.IntegrationTests;
 
 // Leaves payments unfinished on purpose, by writing pending entries straight to ledger-api as if
-// payments-api had stopped after the provider authorised them, and checks the reconciler voids them
-// at the provider and in the ledger. The test lab runs the reconciler every second with a 10 s
+// payments-api had stopped after the provider authorised them, and checks the voider voids them
+// at the provider and in the ledger. The test lab runs the voider every second with a 10 s
 // cut-off (see AppHostFixture). This class gets its own AppHost, because one test makes the
 // provider's voids fail and that must not reach the other classes' labs.
-public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
+public sealed class PendingPaymentVoiderTests(AppHostFixture fixture) : IClassFixture<AppHostFixture>
 {
     private static readonly TimeSpan VoidDeadline = TimeSpan.FromSeconds(30);
 
@@ -38,14 +38,14 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
         // Started before the entry is written, so it never under-counts the entry's age.
         var age = System.Diagnostics.Stopwatch.StartNew();
         var entry = await ledger.PostEntryAsync(idempotencyKey: idempotencyKey);
-        // Several reconciler runs, inside the 10 s cut-off.
+        // Several voider runs, inside the 10 s cut-off.
         await Task.Delay(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
 
         var status = (await ledger.GetEntryAsync(entry.EntryId)).Status;
         var voids = await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey);
         // On a loaded machine the calls above can take long enough for the entry to pass the
         // cut-off, and then voiding it is right; the check only holds while it is younger.
-        Assert.SkipWhen(age.Elapsed >= AppHostFixture.ReconcilerPendingCutoff, $"The checks took {age.Elapsed}, past the cut-off.");
+        Assert.SkipWhen(age.Elapsed >= AppHostFixture.VoiderPendingCutoff, $"The checks took {age.Elapsed}, past the cut-off.");
         Assert.Equal("Pending", status);
         Assert.Equal(0, voids);
     }
@@ -63,7 +63,7 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
         {
             entryId = (await ledger.PostEntryAsync(idempotencyKey: idempotencyKey)).EntryId;
             await Eventually.UntilAsync(
-                "the reconciler to try the void",
+                "the voider to try the void",
                 async () => await ProviderAdmin.CountVoidRequestsAsync(provider, idempotencyKey) > 0,
                 VoidDeadline);
 
@@ -87,7 +87,7 @@ public sealed class ReconcilerTests(AppHostFixture fixture) : IClassFixture<AppH
         using var ledger = fixture.App.CreateHttpClient("ledger-api");
         using var provider = await ProviderAdmin.CreateClientAsync(fixture);
         using var telemetry = Telemetry.Create(fixture);
-        const string unfinished = """sum({__name__=~"payments_reconciliation_unfinished_entries.*"})""";
+        const string unfinished = """sum({__name__=~"payments_unfinished_entries.*"})""";
 
         // The void fails until the gauge has been seen counting the entry, so the entry can't
         // finish between two metric exports, however slow the lab is.

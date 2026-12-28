@@ -2,21 +2,21 @@ using Microsoft.Extensions.Options;
 using PaymentsApi.Clients;
 using Polly;
 
-namespace PaymentsApi.Reconciliation;
+namespace PaymentsApi.PendingPayments;
 
 // Undoes payments that stopped partway: an entry still pending after the cut-off belongs to a
 // payment whose client got an error, so it is voided at the provider and in the ledger. The entry
 // is claimed first (Pending -> Voiding), which stops a late retry from completing it; it is only
 // marked Voided once the provider has confirmed the void, so a failed void is tried again next run.
-public sealed class Reconciler(
+public sealed class PendingPaymentVoider(
     IServiceScopeFactory scopes,
     IHttpClientFactory httpClients,
-    IOptions<ReconciliationOptions> options,
-    ReconciliationMetrics metrics,
-    ILogger<Reconciler> logger) : BackgroundService
+    IOptions<PendingPaymentVoiderOptions> options,
+    UnfinishedEntriesGauge metrics,
+    ILogger<PendingPaymentVoider> logger) : BackgroundService
 {
-    // The ledger client the reconciler polls with, registered in Program.cs without request logging.
-    public const string LedgerHttpClientName = "reconciler-ledger";
+    // The ledger client the voider polls with, registered in Program.cs without request logging.
+    public const string LedgerHttpClientName = "pending-payment-voider-ledger";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -30,7 +30,7 @@ public sealed class Reconciler(
             catch (Exception ex) when (ex is HttpRequestException or ExecutionRejectedException)
             {
                 // ledger-api couldn't list the entries; the next tick tries again.
-                logger.LogError(ex, "Reconciliation run failed");
+                logger.LogError(ex, "Voiding run failed");
             }
         }
     }
@@ -76,7 +76,7 @@ public sealed class Reconciler(
 
     // Runs one step for one entry, so a failure leaves that entry for the next run without stopping
     // this run's other entries.
-    private async Task<bool> TryAsync(ListedEntry entry, string step, Func<Task<bool>> action)
+    private async Task<bool> TryAsync(EntrySummary entry, string step, Func<Task<bool>> action)
     {
         try
         {
