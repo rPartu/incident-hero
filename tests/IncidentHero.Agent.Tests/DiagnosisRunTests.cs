@@ -1,8 +1,10 @@
 using System.Net;
+using IncidentHero.Agent.Agents;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Telemetry;
 using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -17,11 +19,17 @@ public sealed class DiagnosisRunTests
             ScriptedChatClient.ToolCall("query_metrics", new() { ["promql"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
             ScriptedChatClient.Text(answer));
-        var recorder = new RunRecorder();
-        var grafana = new GrafanaClient(FakeHandler.Client(new FakeHandler((HttpStatusCode.OK, Fixture.Text("prom-range.json")))));
-        var tools = new TelemetryTools(grafana, Window, recorder, maxCalls: 15);
+        var services = new ServiceCollection()
+            .Configure<AgentOptions>(options => options.Investigator.MaxToolCalls = 15)
+            .AddSingleton(Window)
+            .AddIncidentAgent()
+            // The scripted model and a fake Grafana in place of Ollama and the lab.
+            .AddSingleton<IChatClient>(model)
+            .AddSingleton(new GrafanaClient(FakeHandler.Client(new FakeHandler((HttpStatusCode.OK, Fixture.Text("prom-range.json"))))));
+        using var provider = services.BuildServiceProvider();
+        var recorder = provider.GetRequiredService<RunRecorder>();
 
-        var result = await DiagnosisRun.RunAsync(model, _ => { }, tools, recorder, "instructions", 15, TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<DiagnosisRun>().RunAsync("instructions", TestContext.Current.CancellationToken);
         return (result, recorder, model);
     }
 
@@ -54,9 +62,15 @@ public sealed class DiagnosisRunTests
         Assert.Equal(300, result.InvestigationTokens.Input);
         Assert.Equal("ledger-api's settle route answers 200 at 20/s (Q1).", result.Findings);
 
+        // The investigation has the tools and the run's instructions as its system message.
+        var (firstMessages, firstOptions) = model.Requests[0];
+        Assert.Equal(3, firstOptions?.Tools?.Count);
+        Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
+
         // The answer is asked for without tools, with everything the investigation saw.
         var (messages, options) = model.Requests[^1];
         Assert.Null(options?.Tools);
+        Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
         Assert.Equal(Instructions.AnswerRequest, messages[^1].Text);
     }
@@ -83,14 +97,15 @@ public sealed class DiagnosisRunTests
             recorder.Add(new ToolCall(recorder.NextCallId(), "query_logs", "{x=\"1\"", "10:00:00 to 10:10:00", "query-error", "Q1 logs ...", 12));
             var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
 
-            var folder = RunWriter.Write(root, Synthetic.Start, "qwen3.5:4b", Window, failed, recorder);
+            var folder = RunWriter.Write(root, Synthetic.Start, Models("qwen3.5:4b", "qwen3:8b"), Window, failed, recorder);
 
             Assert.False(File.Exists(Path.Combine(folder, "diagnosis.json")));
             Assert.Equal("not json", File.ReadAllText(Path.Combine(folder, "raw-answer.txt")));
             var record = File.ReadAllText(Path.Combine(folder, "run.json"));
             Assert.Contains("\"rejectedQueries\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
             Assert.Contains("\"output\": \"Q1 logs ...\"", record, StringComparison.Ordinal);
-            Assert.Contains("\"model\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
+            Assert.Contains("\"investigator\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
+            Assert.Contains("\"answerer\": \"qwen3:8b\"", record, StringComparison.Ordinal);
         }
         finally
         {
@@ -100,4 +115,10 @@ public sealed class DiagnosisRunTests
             }
         }
     }
+
+    private static AgentOptions Models(string investigator, string answerer) => new()
+    {
+        Investigator = { Model = investigator },
+        Answerer = { Model = answerer },
+    };
 }

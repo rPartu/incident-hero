@@ -2,11 +2,11 @@ using OllamaSharp;
 
 namespace IncidentHero.Agent;
 
-// Checks that Grafana answers and that Ollama has the configured model, before a run starts, so a
+// Checks that Grafana answers and that Ollama has every configured model, before a run starts, so a
 // missing piece fails in a second with its address instead of halfway through an investigation.
 public static class Preflight
 {
-    public static async Task<string?> CheckAsync(HttpClient grafana, OllamaApiClient ollama, OllamaOptions options, CancellationToken ct)
+    public static async Task<string?> CheckAsync(HttpClient grafana, OllamaApiClient ollama, AgentOptions options, CancellationToken ct)
     {
         try
         {
@@ -28,13 +28,16 @@ public static class Preflight
         }
         catch (HttpRequestException)
         {
-            return $"Couldn't reach Ollama at {options.Endpoint}. Start Ollama first.";
+            return $"Couldn't reach Ollama at {options.Ollama.Endpoint}. Start Ollama first.";
         }
 
-        var wanted = options.Model.Contains(':', StringComparison.Ordinal) ? options.Model : options.Model + ":latest";
-        if (!models.Any(model => string.Equals(model.Name, wanted, StringComparison.OrdinalIgnoreCase)))
+        foreach (var model in options.Models)
         {
-            return $"Ollama at {options.Endpoint} doesn't have the model {options.Model}. Run: ollama pull {options.Model}";
+            var wanted = model.Contains(':', StringComparison.Ordinal) ? model : model + ":latest";
+            if (!models.Any(local => string.Equals(local.Name, wanted, StringComparison.OrdinalIgnoreCase)))
+            {
+                return $"Ollama at {options.Ollama.Endpoint} doesn't have the model {model}. Run: ollama pull {model}";
+            }
         }
         return null;
     }

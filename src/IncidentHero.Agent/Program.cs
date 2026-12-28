@@ -3,20 +3,19 @@
 //
 //   dotnet run --project src/IncidentHero.Agent -- diagnose [--window <n>m | --from <time> --to <time>]
 //
-// It only reads telemetry, through Grafana's datasource proxy, and never changes the lab. The model
+// It only reads telemetry, through Grafana's datasource proxy, and never changes the lab. The models
 // and the addresses of Ollama and Grafana come from appsettings.json (the "Agent" section). Each run
 // is saved under artifacts/runs/ in this repo: diagnosis.json and run.json, which holds every query
 // the agent sent and exactly what it got back.
 using IncidentHero.Agent;
+using IncidentHero.Agent.Agents;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Telemetry;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
-using OllamaSharp.Models;
 
 var startedAt = DateTimeOffset.UtcNow;
 var window = CommandLine.Parse(args, startedAt, out var error);
@@ -35,17 +34,11 @@ if (repoRoot is null)
 // The arguments are a command, not configuration, so they aren't passed to the host.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
 builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection("Agent"));
-builder.Services.AddHttpClient<GrafanaClient>((services, http) =>
-{
-    http.BaseAddress = services.GetRequiredService<IOptions<AgentOptions>>().Value.Grafana.BaseAddress;
-    // Each query has its own 30 s limit (GrafanaClient.QueryTimeout); this is only a backstop.
-    http.Timeout = TimeSpan.FromMinutes(1);
-});
+builder.Services.AddSingleton(window);
+builder.Services.AddIncidentAgent();
 using var host = builder.Build();
 
 var options = host.Services.GetRequiredService<IOptions<AgentOptions>>().Value;
-var grafana = host.Services.GetRequiredService<GrafanaClient>();
-using var ollama = new OllamaApiClient(options.Ollama.Endpoint, options.Ollama.Model);
 using var cancel = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -55,32 +48,25 @@ Console.CancelKeyPress += (_, e) =>
 
 using (var health = new HttpClient { BaseAddress = options.Grafana.BaseAddress, Timeout = TimeSpan.FromSeconds(10) })
 {
-    var problem = await Preflight.CheckAsync(health, ollama, options.Ollama, cancel.Token);
+    var problem = await Preflight.CheckAsync(health, host.Services.GetRequiredService<OllamaApiClient>(), options, cancel.Token);
     if (problem is not null)
     {
         return Fail(problem);
     }
 }
 
-Console.WriteLine($"Model:     {options.Ollama.Model} (context {options.Ollama.ContextLength:N0} tokens)");
-Console.WriteLine($"Incident:  {window}");
-Console.WriteLine($"Baseline:  {window.Baseline}");
+Console.WriteLine($"Investigator: {options.Investigator.Model} (context {options.Investigator.ContextLength:N0} tokens, up to {options.Investigator.MaxToolCalls} queries)");
+Console.WriteLine($"Answerer:     {options.Answerer.Model} (context {options.Answerer.ContextLength:N0} tokens)");
+Console.WriteLine($"Incident:     {window}");
+Console.WriteLine($"Baseline:     {window.Baseline}");
 
-var discovery = await Discovery.DescribeAsync(grafana, window, cancel.Token);
-var recorder = new RunRecorder();
-var tools = new TelemetryTools(grafana, window, recorder, options.MaxToolCalls);
+var discovery = await Discovery.DescribeAsync(host.Services.GetRequiredService<GrafanaClient>(), window, cancel.Token);
+var recorder = host.Services.GetRequiredService<RunRecorder>();
 
 Console.WriteLine("Investigating...");
-var result = await DiagnosisRun.RunAsync(
-    ollama,
-    chatOptions => chatOptions.AddOllamaOption(OllamaOption.NumCtx, options.Ollama.ContextLength),
-    tools,
-    recorder,
-    Instructions.Build(window, discovery),
-    options.MaxToolCalls,
-    cancel.Token);
+var result = await host.Services.GetRequiredService<DiagnosisRun>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
 
-var folder = RunWriter.Write(repoRoot, startedAt, options.Ollama.Model, window, result, recorder);
+var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
 Console.WriteLine();
 Console.WriteLine($"{recorder.Calls.Count} queries ({recorder.Calls.Count(call => call.Outcome == "query-error")} rejected) in {result.Duration.TotalSeconds:0} s.");

@@ -227,9 +227,10 @@ PromQL and TraceQL queries; its three tools run them through Grafana, shorten wh
 hand any query error back to the model so it can correct the query. It only reads telemetry and
 never changes the lab.
 
-It needs [Ollama](https://ollama.com) running on the same machine, with the model named in
-[`appsettings.json`](src/IncidentHero.Agent/appsettings.json) (`qwen3.5:4b`, chosen to fit a GPU
-with 8 GB together with a 32K-token context):
+It needs [Ollama](https://ollama.com) running on the same machine, with the models named in
+[`appsettings.json`](src/IncidentHero.Agent/appsettings.json). There are two agents, one that
+investigates and one that writes the structured answer, each with its own section. Both use
+`qwen3.5:4b`, chosen to fit a GPU with 8 GB together with a 32K-token context:
 
 ```bash
 ollama pull qwen3.5:4b

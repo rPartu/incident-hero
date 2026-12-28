@@ -78,13 +78,17 @@ what the agent is looking for.
 ### 3. The model behind `IChatClient`, from configuration
 ```json
 "Agent": {
-  "Ollama": { "Endpoint": "http://localhost:11434", "Model": "qwen3.5:4b", "ContextLength": 32768 },
+  "Ollama": { "Endpoint": "http://localhost:11434" },
   "Grafana": { "BaseAddress": "http://localhost:3000" },
-  "MaxToolCalls": 15
+  "Investigator": { "Model": "qwen3.5:4b", "ContextLength": 32768, "MaxToolCalls": 15 },
+  "Answerer": { "Model": "qwen3.5:4b", "ContextLength": 32768 }
 }
 ```
-`new OllamaApiClient(endpoint, model)` is the `IChatClient`. Nothing else in the code knows it's
-Ollama, so a different provider later is one line in `Program.cs`.
+Each agent (decision 9) has its own section, so the two can run different models. They share one
+`OllamaApiClient` as the `IChatClient`, and each names its model on every request. Two different
+models don't fit in 8 GB together, so Ollama would unload one to load the other between the two
+calls; both start on the same model. Ollama is only named in `Agents/` (the client's registration
+and the context-length option) and in the preflight check.
 
 **The starting model is `qwen3.5:4b`**, for a GPU with 8 GB. It's the newest family in Ollama's
 library at this size, tagged for tools and thinking, and 3.3-4.0 GB of weights. The budget that
@@ -217,15 +221,22 @@ Formatting is a pure function from the backend's JSON to text, so the same respo
 the same output.
 
 ### 9. The agent: one investigation, then one structured answer
-`ChatClientAgent` gets the `IChatClient`, the instructions and the three tools from decision 4.
-MAF wraps the client in a
-function-invoking client by default, which runs the tool calls the model asks for and sends the
-results back.
+There are two agents, each defined in its own file under `Agents/`:
+- `InvestigatorAgent` has the three tools from decision 4. Its client is wrapped in a
+  function-invoking client, which runs the tool calls the model asks for, sends the results back
+  and bounds the loop.
+- `AnswererAgent` has no tools and gives the structured answer.
+
+`AgentServices` registers them as keyed `AIAgent` services, and `DiagnosisRun` receives both through
+its constructor: it runs them and reads the answer, and doesn't know how they are built. MAF's
+hosting package has its own registration helpers but is still a preview, so this is plain dependency
+injection. The instructions depend on the run (its window and what discovery found), so
+`DiagnosisRun` sends them as the conversation's system message instead of fixing them in the agents.
 
 A run is two calls:
-1. `RunAsync(task)`: the task names the window and asks the agent to investigate, with tools.
+1. `RunAsync` on the investigator: the task asks it to investigate the window, with tools.
    It ends when the model answers without a tool call, or at `MaxToolCalls`.
-2. `RunAsync<Diagnosis>(...)` on a second agent with the same instructions and no tools, given the
+2. `RunAsync<Diagnosis>(...)` on the answerer, given the same instructions, the
    task, every message of the investigation and the request for the diagnosis (see the notes for
    why not `ChatToolMode.None`). MAF sends the JSON schema of `Diagnosis` as the response format, which
    OllamaSharp passes to Ollama's `format` field, and deserialises the answer.

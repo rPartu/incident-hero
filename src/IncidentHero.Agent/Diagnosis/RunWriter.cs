@@ -17,7 +17,7 @@ public static class RunWriter
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string Write(string repoRoot, DateTimeOffset startedAt, string model, IncidentWindow window, RunResult result, RunRecorder recorder)
+    public static string Write(string repoRoot, DateTimeOffset startedAt, AgentOptions options, IncidentWindow window, RunResult result, RunRecorder recorder)
     {
         var folder = Path.Combine(repoRoot, "artifacts", "runs", startedAt.UtcDateTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(folder);
@@ -34,7 +34,7 @@ public static class RunWriter
         var calls = recorder.Calls;
         var record = new
         {
-            model,
+            models = new { investigator = options.Investigator.Model, answerer = options.Answerer.Model },
             startedAt,
             window = new { start = window.Start, end = window.End, baselineStart = window.BaselineStart },
             durationSeconds = Math.Round(result.Duration.TotalSeconds, 1),

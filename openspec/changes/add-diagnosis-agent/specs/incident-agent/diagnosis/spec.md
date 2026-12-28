@@ -33,12 +33,17 @@ broker, its database or its stubbed provider, and SHALL NOT write to the workspa
 - **THEN** the only requests the agent sends to the lab are telemetry queries through Grafana
 
 ### Requirement: The model is chosen in configuration
-The model name and the address of the model server SHALL come from configuration, never from code,
-and the default configuration SHALL use a free model running locally.
+The model each agent uses and the address of the model server SHALL come from configuration, never
+from code, and the default configuration SHALL use a free model running locally. The agent that
+investigates and the agent that gives the structured answer SHALL each have their own model setting.
 
 #### Scenario: Switching models
 - **WHEN** the configured model name is changed and `diagnose` is run again
 - **THEN** the run uses the new model, and its run record names it, with no code change
+
+#### Scenario: A different model for the answer
+- **WHEN** only the answering agent's model is changed
+- **THEN** the investigation still uses its own model, and the run record names both
 
 ### Requirement: The diagnosis is structured
 A diagnosis SHALL name one component (a lab service, or a dependency seen only from a service such
@@ -68,13 +73,13 @@ whose quote doesn't appear in that call's output, SHALL be flagged as invented.
 - **THEN** the run record lists it as invented, and the diagnosis is still saved
 
 ### Requirement: Each run leaves a record
-Each run SHALL save, next to its diagnosis and outside the workspace, a record of the model, the
+Each run SHALL save, next to its diagnosis and outside the workspace, a record of the models, the
 window, every tool call with its query and output, which calls were rejected queries, the tokens
 used and the duration.
 
 #### Scenario: Reading a run back
 - **WHEN** a diagnosis has finished
-- **THEN** its run record holds every tool call in order with its query and full output, the model name, the token counts and how long the run took
+- **THEN** its run record holds every tool call in order with its query and full output, the model names, the token counts and how long the run took
 
 #### Scenario: Counting rejected queries
 - **WHEN** some of a run's queries were rejected by a backend

@@ -54,7 +54,7 @@
   - the instructions and the query examples name no scenario, and no defect or fix from any answer key (search them for each answer key's root-cause terms).
 - [x] 5.2 `RunRecorder`, the citation check (decision 12), and writing `artifacts/runs/<timestamp>/`, including the failed-format path. Agent-loop tests with a scripted fake `IChatClient` (decision 16): one tool call, then a diagnosis with a correct quote, a quote not in the cited output, and a citation of a call that doesn't exist; and an answer with an unknown category. Verify:
   - the tests pass: exactly the two bad citations are listed as invented, each with its reason; the unknown category gives a failed run with the raw answer saved and no `diagnosis.json`;
-  - `run.json` holds every call's query and exact output, the count of rejected queries per tool, the model, both calls' token counts and the duration.
+  - `run.json` holds every call's query and exact output, the count of rejected queries per tool, both agents' models, both calls' token counts and the duration.
 
 ## 6. Docs
 

@@ -69,6 +69,9 @@ Not done yet: it needs Ollama and the GPU on Roger's machine. 5.1's live run and
   isn't documented, and a model that still sees tools can still call them. So the answer comes from
   an agent with the same instructions and no tools, given the task, every message of the
   investigation (tool calls and results included) and the request for the diagnosis.
+- **The agents are defined in `Agents/` and injected** (Roger's review of PR 23). `DiagnosisRun` used
+  to build both itself; now it receives them, and each has its own section in `appsettings.json`.
+  `run.json` names both models under `models`.
 - **The step only matters for metric queries**, so it isn't printed in the range line; series
   results say how many points each series has.
 - **Trace trees leave out connection-level span attributes** (`network.*`, `client.*`,

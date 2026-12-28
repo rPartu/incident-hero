@@ -8,13 +8,15 @@ public sealed class FakeHandler(params (HttpStatusCode Status, string Body)[] re
     private int _next;
 
     public List<Uri> Requests { get; } = [];
+    public List<string> Bodies { get; } = [];
 
     public static HttpClient Client(FakeHandler handler) => new(handler) { BaseAddress = new Uri("http://grafana.test:3000") };
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Requests.Add(request.RequestUri!);
+        Bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
         var (status, body) = responses[Math.Min(_next++, responses.Length - 1)];
-        return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+        return new HttpResponseMessage(status) { Content = new StringContent(body) };
     }
 }
