@@ -68,7 +68,7 @@ public sealed class DiagnosisRunner(
             failure,
             diagnosis is null ? answer.Text : null,
             investigation.Text,
-            diagnosis is null ? [] : CitationCheck.Find(diagnosis, recorder),
+            diagnosis is null ? [] : CitationVerifier.Find(diagnosis, recorder),
             Usage(investigation.Usage),
             Usage(answer.Usage),
             stopwatch.Elapsed);
