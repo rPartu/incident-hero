@@ -160,16 +160,19 @@ same broken query ends the investigation at the limit, and the record shows it.
 ### 6. Shaping log results
 Loki's response holds streams, each a label set and a list of `[timestamp, line]`. The tool:
 1. merges them into one list, newest first;
-2. folds lines whose message body is identical into one entry with a count and the first and last
-   time it was seen, keeping the labels and fields of the newest;
+2. folds lines with the same service, level and message template (`_OriginalFormat_`, which the
+   .NET logger exports with every line; see the notes) into one entry with a count and the first
+   and last time it was seen. A line without a template folds only with identical bodies;
 3. prints at most 100 entries, each as time, service, level and the message, then the fields that
    vary between services' lines (structured metadata such as `trace_id` and the template's
    placeholders), each value cut to 200 characters;
 4. ends with `500 lines read (limit reached: more matched; use count_over_time to count)` when Loki
    returned its full limit.
 
-Folding by identical body keeps lines with different IDs apart. That is deliberate: the tool
-doesn't guess at templates, and counting by a field is a metric query the agent can write.
+For each folded entry, the fields show their distinct values among the lines read, up to 3 with
+their counts, so a flood of warnings about one entry shows that one ID. Folding uses the template
+the logger recorded, not one the tool works out, and counting beyond the lines read is a metric
+query the agent can write.
 
 A LogQL metric query (`count_over_time`, `rate`, `sum by`) returns a matrix, which goes through the
 series formatting in decision 7.
@@ -403,8 +406,9 @@ Nothing in CI needs Ollama. A run against a real model happens only in the Check
   Loki work hard. The 30 s timeout, the 2 hour range limit and Loki's own line limit bound it.
 - **Small models may ignore the tools, loop on one, or stop early.** `MaxToolCalls` bounds the
   loop, and the run record shows what happened.
-- **Folding by identical body is crude.** Lines that differ only by an ID aren't folded, so a flood
-  can fill the cap with near-copies. The "limit reached" line points the agent at counting instead.
+- **Folding sees only the lines read.** With a 500-line limit, counts in a folded entry are counts
+  among those lines, not in the window. The output says so, and the "limit reached" line points
+  the agent at `count_over_time`.
 - **The window is fixed by the operator.** Too short a window and the baseline is also inside the
   incident. Phase 2's `alert.json` gives a real start time. For now the Check waits about 5 minutes
   after the trigger and uses a 10 minute window, so the baseline is mostly healthy.

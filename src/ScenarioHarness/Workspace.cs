@@ -11,11 +11,13 @@ public sealed class Workspace(HarnessPaths paths, LabSettings lab)
 {
     // The repo paths copied into a workspace. Anything not listed stays out, so a new top-level
     // folder is kept out until someone adds it here. All of src/ is in, apart from this harness,
-    // which knows the scenarios.
+    // which knows the scenarios, and the incident agent, whose instructions and category list would
+    // tell the code under investigation what the agent looks for.
     private static readonly string[] IncludedPaths =
     [
         "src/",
         ":(exclude)src/ScenarioHarness",
+        ":(exclude)src/IncidentHero.Agent",
         "tests/IncidentHero.IntegrationTests",
         "grafana/",
         "IncidentHero.slnx",

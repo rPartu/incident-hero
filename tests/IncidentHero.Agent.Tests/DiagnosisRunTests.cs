@@ -1,0 +1,103 @@
+using System.Net;
+using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Telemetry;
+using IncidentHero.Agent.Tools;
+using Microsoft.Extensions.AI;
+
+namespace IncidentHero.Agent.Tests;
+
+// The agent loop with a scripted model: one query, then findings, then the structured answer.
+public sealed class DiagnosisRunTests
+{
+    private static readonly IncidentWindow Window = new(Synthetic.Start, Synthetic.Start.AddMinutes(10));
+
+    private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer)
+    {
+        var model = new ScriptedChatClient(
+            ScriptedChatClient.ToolCall("query_metrics", new() { ["promql"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
+            ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
+            ScriptedChatClient.Text(answer));
+        var recorder = new RunRecorder();
+        var grafana = new GrafanaClient(FakeHandler.Client(new FakeHandler((HttpStatusCode.OK, Fixture.Text("prom-range.json")))));
+        var tools = new TelemetryTools(grafana, Window, recorder, maxCalls: 15);
+
+        var result = await DiagnosisRun.RunAsync(model, _ => { }, tools, recorder, "instructions", 15, TestContext.Current.CancellationToken);
+        return (result, recorder, model);
+    }
+
+    [Fact]
+    public async Task A_diagnosis_with_real_and_invented_citations_flags_only_the_invented()
+    {
+        var (result, recorder, model) = await RunAsync("""
+            {
+              "component": "ledger-api",
+              "category": "query-performance",
+              "mechanism": "A lookup scans the whole table.",
+              "evidence": [
+                { "callId": "Q1", "quote": "/entries/{entryId:guid}/settle", "observation": "The settle route is listed." },
+                { "callId": "Q1", "quote": "p95 4.2 s", "observation": "Made up." },
+                { "callId": "Q7", "quote": "anything", "observation": "No such call." }
+              ],
+              "confidence": 0.6
+            }
+            """);
+
+        Assert.Null(result.Failure);
+        Assert.Equal(Category.QueryPerformance, result.Diagnosis!.Category);
+        Assert.Equal("ledger-api", result.Diagnosis.Component);
+        Assert.Equal(
+            [("Q1", "quote not found in the call's output"), ("Q7", "no such call in this run")],
+            result.InventedEvidence.Select(item => (item.CallId, item.Reason)));
+        var call = Assert.Single(recorder.Calls);
+        Assert.Equal("query_metrics", call.Tool);
+        // Both investigation turns: the tool call (100) and the findings (200).
+        Assert.Equal(300, result.InvestigationTokens.Input);
+        Assert.Equal("ledger-api's settle route answers 200 at 20/s (Q1).", result.Findings);
+
+        // The answer is asked for without tools, with everything the investigation saw.
+        var (messages, options) = model.Requests[^1];
+        Assert.Null(options?.Tools);
+        Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
+        Assert.Equal(Instructions.AnswerRequest, messages[^1].Text);
+    }
+
+    [Fact]
+    public async Task An_answer_with_a_category_off_the_list_fails_and_keeps_the_raw_answer()
+    {
+        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [], "confidence": 0.1 }""";
+
+        var (result, _, _) = await RunAsync(answer);
+
+        Assert.Null(result.Diagnosis);
+        Assert.NotNull(result.Failure);
+        Assert.Equal(answer, result.RawAnswer);
+    }
+
+    [Fact]
+    public void The_run_is_saved_with_its_calls_and_no_diagnosis_file_when_it_failed()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            var recorder = new RunRecorder();
+            recorder.Add(new ToolCall(recorder.NextCallId(), "query_logs", "{x=\"1\"", "10:00:00 to 10:10:00", "query-error", "Q1 logs ...", 12));
+            var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
+
+            var folder = RunWriter.Write(root, Synthetic.Start, "qwen3.5:4b", Window, failed, recorder);
+
+            Assert.False(File.Exists(Path.Combine(folder, "diagnosis.json")));
+            Assert.Equal("not json", File.ReadAllText(Path.Combine(folder, "raw-answer.txt")));
+            var record = File.ReadAllText(Path.Combine(folder, "run.json"));
+            Assert.Contains("\"rejectedQueries\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            Assert.Contains("\"output\": \"Q1 logs ...\"", record, StringComparison.Ordinal);
+            Assert.Contains("\"model\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+}

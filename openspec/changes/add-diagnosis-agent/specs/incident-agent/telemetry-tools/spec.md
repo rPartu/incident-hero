@@ -45,12 +45,14 @@ SHALL return a result that says which, so the agent can narrow the query or move
 - **THEN** the result says the query timed out and suggests a narrower selector or range
 
 ### Requirement: Log lines are folded and limited
-A log query SHALL return at most a fixed number of lines, newest first, with lines whose message
-is identical folded into one with a count, and SHALL say when more lines matched than it returned.
+A log query SHALL return at most a fixed number of entries, newest first, folding lines from one
+service with the same level and message template (or the same message, when there is no template)
+into one entry with a count and the distinct values of its fields, and SHALL say when more lines
+matched than it read.
 
 #### Scenario: A flood of identical warnings
 - **WHEN** a log query matches thousands of lines with the same message
-- **THEN** the result shows that message once with its count among the lines returned, and says more lines matched
+- **THEN** the result shows that message once with its count among the lines read and the values of its fields, and says more lines matched
 
 ### Requirement: Series are summarised, not listed point by point
 A metric result, from PromQL or from a LogQL metric query, SHALL show each series' labels, its

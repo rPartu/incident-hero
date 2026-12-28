@@ -46,6 +46,11 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
 
+    <!-- IncidentHero.Agent. Microsoft Agent Framework's core package, stable since 1.0. -->
+    <PackageVersion Include="Microsoft.Agents.AI" Version="1.29.0" />
+    <!-- The Ollama client: implements IChatClient. Microsoft.Extensions.AI.Ollama was abandoned at a preview. -->
+    <PackageVersion Include="OllamaSharp" Version="5.5.7" />
+
     <!-- Tests -->
     <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.1" />
     <!-- The version LedgerApi already gets through Npgsql.EntityFrameworkCore.PostgreSQL. -->

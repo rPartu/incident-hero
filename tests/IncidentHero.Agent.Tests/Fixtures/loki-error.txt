@@ -1,0 +1,1 @@
+parse error at line 0, col 28: syntax error: unexpected |=, expecting } or ,
