@@ -62,7 +62,7 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
     [Theory]
     [InlineData("query_prometheus", "expr", "sum by (service_name, http_route) (http_server_request_duration_seconds_count)", "/payments")]
     [InlineData("list_prometheus_metric_names", "regex", "http_server.*", "http_server_request_duration_seconds_count")]
-    [InlineData("query_loki_logs", "logql", """{service_name="payments-api"} | drop exception_stacktrace""", "/payments")]
+    [InlineData("query_loki_logs", "logql", """{service_name="payments-api"} | detected_level="info" | drop exception_stacktrace""", "/payments")]
     [InlineData("search_tempo_traces", "query", """{span.http.route="/payments"} | select(resource.service.name, name)""", "POST /payments")]
     public async Task A_query_with_our_defaults_finds_the_payments(string tool, string argument, string query, string expected) =>
         await UntilFoundAsync(tool, argument, query, expected);

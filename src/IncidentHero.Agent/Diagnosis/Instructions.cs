@@ -35,8 +35,11 @@ public static class Instructions
           To find other metrics, call list_prometheus_metric_names with a regex such as "http.*|db.*".
         - Logs (query_loki_logs, LogQL). Start by counting errors and warnings by message, with queryType "instant":
           sum by (service_name, detected_level, _OriginalFormat_, exception_type) (count_over_time({service_name=~".+"} | detected_level=~"error|warn" [{{(int)window.Length.TotalMinutes}}m]))
-          _OriginalFormat_ is the message before its values are filled in. Then read a few lines, without their stack traces:
+          _OriginalFormat_ is the message before its values are filled in. Then read a few lines with
+          queryType "range" ("instant" only works for counts). Always drop the stack traces, which fill the result:
+          {service_name="payments-api"} | detected_level="error" | drop exception_stacktrace
           {service_name="payments-api"} |= "some text" | drop exception_stacktrace
+          |= matches the text of the message only, not its level or its exception_type.
         - Traces (search_tempo_traces, TraceQL). Search, then open one trace with get_tempo_trace:
           {resource.service.name="payments-api" && duration > 500ms} | select(resource.service.name, name)
           {status = error} | select(resource.service.name, name)
