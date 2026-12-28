@@ -76,7 +76,7 @@ public sealed class TelemetryTools(GrafanaClient grafana, IncidentWindow window,
         string tool, string kind, string query, string? start, string? end,
         Action<JsonElement, OutputBuilder> format, Func<QueryRange, Task<BackendResponse>> send)
     {
-        var range = QueryRange.Resolve(start, end, window, out var error);
+        var range = QueryRangeParser.Parse(start, end, window, out var error);
         return RecordAsync(tool, kind, query, range, async heading => range is null
             ? ToolResult.RangeError(heading, error!)
             : ToolResult.FromResponse(heading, range, await send(range), format));
