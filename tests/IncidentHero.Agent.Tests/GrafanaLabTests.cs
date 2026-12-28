@@ -9,7 +9,7 @@ namespace IncidentHero.Agent.Tests;
 
 // The three tools against a real lab, started through the AppHost: one query of each kind that should
 // return data, and one broken query of each kind that should return the backend's error. Needs
-// Docker, not Ollama. Uses Grafana's port 3000, so stop the dev lab first.
+// Docker, not Ollama.
 public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<GrafanaLabTests.Lab>
 {
     // Services export metrics about once a minute, so the first series can take a while to land.

@@ -222,11 +222,12 @@ MAF wraps the client in a
 function-invoking client by default, which runs the tool calls the model asks for and sends the
 results back.
 
-A run is two calls on one `AgentSession`:
+A run is two calls:
 1. `RunAsync(task)`: the task names the window and asks the agent to investigate, with tools.
    It ends when the model answers without a tool call, or at `MaxToolCalls`.
-2. `RunAsync<Diagnosis>("Give your diagnosis.")`, with tools turned off for that call
-   (`ChatToolMode.None`). MAF sends the JSON schema of `Diagnosis` as the response format, which
+2. `RunAsync<Diagnosis>(...)` on a second agent with the same instructions and no tools, given the
+   task, every message of the investigation and the request for the diagnosis (see the notes for
+   why not `ChatToolMode.None`). MAF sends the JSON schema of `Diagnosis` as the response format, which
    OllamaSharp passes to Ollama's `format` field, and deserialises the answer.
 
 Doing it in one call would require the model to use tools and constrained JSON in the same turn.

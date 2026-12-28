@@ -60,4 +60,39 @@ stands; it is there for the busiest scenarios.
 
 ## 1.3 Model sample
 
-Not done here: it needs Ollama and the GPU on Roger's machine.
+Not done yet: it needs Ollama and the GPU on Roger's machine. 5.1's live run and 7.1 wait on it too.
+
+## Implementation notes (2026-12-28, cloud container, no model)
+
+- **The second call uses a second agent, not `ChatToolMode.None`.** Decision 9 planned to switch
+  tools off for the answer. Whether OllamaSharp stops sending the tool list when the mode is None
+  isn't documented, and a model that still sees tools can still call them. So the answer comes from
+  an agent with the same instructions and no tools, given the task, every message of the
+  investigation (tool calls and results included) and the request for the diagnosis.
+- **The step only matters for metric queries**, so it isn't printed in the range line; series
+  results say how many points each series has.
+- **Trace trees leave out connection-level span attributes** (`network.*`, `client.*`,
+  `db.npgsql.*`, `messaging.message.*`, `url.scheme`, `http.request.method`): on a healthy payment
+  they doubled the tree's size and said nothing about the operation. Searches can still filter on
+  them, and discovery still lists them.
+- **Values are put on one line.** SQL in `db.query.text` and exception messages carry newlines,
+  which broke the tree's indentation.
+- **Discovery leaves out .NET runtime metrics** (`dotnet_*`, `kestrel_*`, `dns_*`,
+  `aspnetcore_memory_pool_*`) as well as the collector's own, to stay under its cap with the trace
+  attributes included. They can still be queried by name.
+- **Tools refuse past `MaxToolCalls`** with a "LIMIT" result, and the function-invoking client stops
+  2 iterations later, so a model that ignores the limit still stops.
+- On the dev lab at steady load: discovery about 2,900 characters; a p95-by-service query 500
+  characters; 500 settlement-worker log lines folded to 6 messages, 4,400 characters; a 13-span
+  payment trace 5,400 characters before the attribute trimming above.
+
+## Checks run here
+
+- `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four
+  projects: 117 passed, including the agent's 3 lab tests against an Aspire test lab.
+- `diagnose` with no lab exits 1 naming `http://localhost:3000/`; with the lab up and no Ollama it
+  exits 1 naming `http://localhost:11434/`. Bad arguments print usage and exit 1. The "model not
+  pulled" message needs Ollama, so it is untested.
+- With the agent's exclusion line removed from `Workspace.cs`, the leak tests fail for every
+  scenario, naming `src/IncidentHero.Agent/...` and the solution entry. A provider-timeouts
+  workspace has no agent folder or project and builds with no warnings.
