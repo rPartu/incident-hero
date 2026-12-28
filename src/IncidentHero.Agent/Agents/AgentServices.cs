@@ -41,7 +41,7 @@ public static class AgentServices
             provider.GetRequiredService<IChatClient>(),
             Options(provider).Answerer));
 
-        services.AddSingleton<DiagnosisRun>();
+        services.AddSingleton<DiagnosisRunner>();
         return services;
     }
 

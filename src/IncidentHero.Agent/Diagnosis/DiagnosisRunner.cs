@@ -24,7 +24,7 @@ public sealed record RunResult(
 //      tool call;
 //   2. the structured answer: the answerer agent, with no tools, given everything the first call saw.
 // The agents themselves are built in Agents/; this class only runs them and reads the answer.
-public sealed class DiagnosisRun(
+public sealed class DiagnosisRunner(
     [FromKeyedServices(InvestigatorAgent.Name)] AIAgent investigator,
     [FromKeyedServices(AnswererAgent.Name)] AIAgent answerer,
     RunRecorder recorder)

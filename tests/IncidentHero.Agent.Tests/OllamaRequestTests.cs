@@ -42,7 +42,7 @@ public sealed class OllamaRequestTests
             .AddSingleton<IChatClient>(ollama)
             .BuildServiceProvider();
 
-        var result = await provider.GetRequiredService<DiagnosisRun>().RunAsync("the instructions", TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<DiagnosisRunner>().RunAsync("the instructions", TestContext.Current.CancellationToken);
 
         Assert.Equal("ledger-api", result.Diagnosis?.Component);
         Assert.Equal(2, handler.Bodies.Count);

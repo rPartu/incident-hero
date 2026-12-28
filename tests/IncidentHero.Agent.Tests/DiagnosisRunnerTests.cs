@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace IncidentHero.Agent.Tests;
 
 // The agent loop with a scripted model: one query, then findings, then the structured answer.
-public sealed class DiagnosisRunTests
+public sealed class DiagnosisRunnerTests
 {
     private static readonly IncidentWindow Window = new(Synthetic.Start, Synthetic.Start.AddMinutes(10));
 
@@ -29,7 +29,7 @@ public sealed class DiagnosisRunTests
         using var provider = services.BuildServiceProvider();
         var recorder = provider.GetRequiredService<RunRecorder>();
 
-        var result = await provider.GetRequiredService<DiagnosisRun>().RunAsync("instructions", TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<DiagnosisRunner>().RunAsync("instructions", TestContext.Current.CancellationToken);
         return (result, recorder, model);
     }
 

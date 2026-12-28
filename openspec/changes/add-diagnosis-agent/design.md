@@ -227,11 +227,11 @@ There are two agents, each defined in its own file under `Agents/`:
   and bounds the loop.
 - `AnswererAgent` has no tools and gives the structured answer.
 
-`AgentServices` registers them as keyed `AIAgent` services, and `DiagnosisRun` receives both through
+`AgentServices` registers them as keyed `AIAgent` services, and `DiagnosisRunner` receives both through
 its constructor: it runs them and reads the answer, and doesn't know how they are built. MAF's
 hosting package has its own registration helpers but is still a preview, so this is plain dependency
 injection. The instructions depend on the run (its window and what discovery found), so
-`DiagnosisRun` sends them as the conversation's system message instead of fixing them in the agents.
+`DiagnosisRunner` sends them as the conversation's system message instead of fixing them in the agents.
 
 A run is two calls:
 1. `RunAsync` on the investigator: the task asks it to investigate the window, with tools.

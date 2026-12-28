@@ -64,7 +64,7 @@ var discovery = await Discovery.DescribeAsync(host.Services.GetRequiredService<G
 var recorder = host.Services.GetRequiredService<RunRecorder>();
 
 Console.WriteLine("Investigating...");
-var result = await host.Services.GetRequiredService<DiagnosisRun>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
+var result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
 
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
