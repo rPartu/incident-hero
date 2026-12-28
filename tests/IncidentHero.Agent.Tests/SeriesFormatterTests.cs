@@ -25,7 +25,7 @@ public sealed class SeriesFormatterTests
         Assert.Contains("min", text, StringComparison.Ordinal);
         var settle = text.Split('\n').Single(line => line.StartsWith("200 ", StringComparison.Ordinal));
         Assert.Contains("/entries/{entryId:guid}/settle  ledger-api", settle, StringComparison.Ordinal);
-        Assert.Contains("10 20 16.7 20 10 20 20", Squeeze(settle), StringComparison.Ordinal);
+        Assert.Contains("10.02976 20 16.67659 20 10.02976 20 20", Squeeze(settle), StringComparison.Ordinal);
     }
 
     [Fact]

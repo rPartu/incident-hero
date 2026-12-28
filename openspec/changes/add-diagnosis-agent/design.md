@@ -185,7 +185,7 @@ series formatting in decision 7.
 For each series: its labels (minus `__name__` and labels that are the same on every series, which
 are printed once in the header), then `min`, `max`, `mean`, `last`, and 12 values sampled at even
 intervals across the range. Series are sorted by `max`, descending, then by labels. At most 20
-are printed, with `N more series not shown` after. Numbers keep 3 significant figures. `NaN`
+are printed, with `N more series not shown` after. Numbers keep at most 5 decimals. `NaN`
 (from `histogram_quantile` with no data) prints as `-`.
 
 ```

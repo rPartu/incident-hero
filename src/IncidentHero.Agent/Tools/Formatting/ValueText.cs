@@ -7,23 +7,10 @@ public static class ValueText
 {
     private static readonly char[] LineBreaks = ['\n', '\r', '\t'];
 
-    // Three significant figures, never an exponent: 191400, 276, 19.6, 1.23, 0.00484.
-    public static string Number(double value)
-    {
-        if (!double.IsFinite(value))
-        {
-            return "-";
-        }
-        var size = Math.Abs(value);
-        var decimals = size switch
-        {
-            0 or >= 100 => 0,
-            >= 10 => 1,
-            >= 1 => 2,
-            _ => Math.Min(6, 2 - (int)Math.Floor(Math.Log10(size))),
-        };
-        return Math.Round(value, decimals).ToString("0." + new string('#', decimals), CultureInfo.InvariantCulture);
-    }
+    // Backends return up to 17 digits, such as 0.004840241796200345. The model needs five decimals at
+    // most: enough for a latency in seconds, and short enough to compare 12 values in a row.
+    public static string Number(double value) =>
+        double.IsFinite(value) ? value.ToString("0.#####", CultureInfo.InvariantCulture) : "-";
 
     public static string Milliseconds(double ms) =>
         ms.ToString(ms < 10 ? "0.0" : "0", CultureInfo.InvariantCulture) + " ms";

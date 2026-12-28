@@ -8,7 +8,7 @@ namespace IncidentHero.Agent.Tools.Formatting;
 //
 //   3 series, up to 41 points each, all with service_name=ledger-api
 //   http_route  min  max  mean  last  values
-//   /entries    10   20   16.7  20    10 20 20
+//   /entries    10   20   16.5  20    10 19.5 20
 public static class SeriesFormatter
 {
     private const int MaxSeries = 20;
