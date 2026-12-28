@@ -1,3 +1,5 @@
+using IncidentHero.Agent.Incident;
+
 namespace IncidentHero.Agent.Tests;
 
 public sealed class IncidentWindowParserTests

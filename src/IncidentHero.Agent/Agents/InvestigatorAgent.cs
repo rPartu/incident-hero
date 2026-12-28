@@ -1,24 +1,21 @@
+using IncidentHero.Agent.Configuration;
+using IncidentHero.Agent.Runs;
 using IncidentHero.Agent.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
 namespace IncidentHero.Agent.Agents;
 
-// The agent that investigates: it has the three query tools and calls them until it can say which
+// The agent that investigates: it has the query tools and calls them until it can say which
 // component is at fault and why. Its findings are plain text; the answerer turns them into a diagnosis.
 public static class InvestigatorAgent
 {
     public const string Name = "investigator";
 
-    public static AIAgent Create(IChatClient model, InvestigatorOptions options, TelemetryTools tools)
+    public static AIAgent Create(IChatClient model, InvestigatorOptions options, IReadOnlyList<QueryTool> queryTools, RunRecorder recorder)
     {
         var chatOptions = ModelSettings.ChatOptions(options);
-        chatOptions.Tools =
-        [
-            AIFunctionFactory.Create(tools.QueryLogs, "query_logs"),
-            AIFunctionFactory.Create(tools.QueryMetrics, "query_metrics"),
-            AIFunctionFactory.Create(tools.QueryTraces, "query_traces"),
-        ];
+        chatOptions.Tools = [.. queryTools.Select(tool => new RecordedTool(tool, recorder, options.MaxToolCalls))];
 
         // The function-invoking client runs the tool calls the model asks for and sends the results
         // back. Built here, rather than left to the agent's defaults, to bound the loop: the tools

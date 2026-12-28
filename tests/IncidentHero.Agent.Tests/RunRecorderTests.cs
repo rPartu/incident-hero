@@ -1,4 +1,4 @@
-using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -10,7 +10,7 @@ public sealed class RunRecorderTests
         var recorder = new RunRecorder();
         var announced = new List<ToolCall>();
         recorder.CallRecorded += announced.Add;
-        var call = new ToolCall("Q1", "query_metrics", "up", "10:00:00 to 10:10:00", "ok", "Q1 metrics  up", 5);
+        var call = new ToolCall("Q1", "query_prometheus", default, "ok", "Q1 metrics  up", 5);
 
         recorder.Add(call);
 

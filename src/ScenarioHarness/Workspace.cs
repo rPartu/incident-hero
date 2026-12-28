@@ -41,7 +41,7 @@ public sealed class Workspace(HarnessPaths paths, LabSettings lab)
         var commit = Build(scenario, paths.Workspace);
         Console.WriteLine($"""
             Applied '{scenario}' to commit {commit} in {paths.Workspace}.
-            Stop the main lab first (both use ports 3000 and 9091), then start the lab from the workspace:
+            Stop the main lab first (both use ports 3000, 8000 and 9091), then start the lab from the workspace:
               dotnet run --project {Path.Combine(paths.Workspace, "src", "IncidentHero.AppHost")}
             """);
     }

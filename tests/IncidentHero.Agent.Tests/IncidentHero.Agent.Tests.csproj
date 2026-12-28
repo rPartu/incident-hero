@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests for the incident agent. Most run on saved backend responses (Fixtures/, recorded from the
-       dev lab under normal load) and a scripted fake model, so they need neither the lab nor Ollama.
+  <!-- Tests for the incident agent. Most run on a scripted fake model, so they need neither the lab nor
+       Ollama.
        GrafanaLabTests start a lab through the AppHost, so they need Docker. Nothing needs a model.
        Kept out of scenario workspaces, like the agent itself. -->
   <PropertyGroup>
@@ -20,10 +20,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\IncidentHero.Agent\IncidentHero.Agent.csproj" />
     <ProjectReference Include="..\..\src\IncidentHero.AppHost\IncidentHero.AppHost.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

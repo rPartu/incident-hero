@@ -1,4 +1,5 @@
 using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -28,7 +29,7 @@ public sealed class CitationVerifierTests
     private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote)
     {
         var recorder = new RunRecorder();
-        recorder.Add(new ToolCall("Q1", "query_metrics", "histogram_quantile(0.95, ...)", "10:00:00 to 10:10:00", "ok", Output, 5));
+        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", Output, 5));
         var diagnosis = new Diagnosis.Diagnosis("ledger-api", Category.QueryPerformance, "x", [new Evidence(callId, quote, "x")], 50);
         return CitationVerifier.Find(diagnosis, recorder);
     }

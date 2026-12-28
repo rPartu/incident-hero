@@ -1,7 +1,9 @@
-using System.Net;
+using System.Text.Json;
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
-using IncidentHero.Agent.Telemetry;
+using IncidentHero.Agent.Incident;
+using IncidentHero.Agent.Runs;
 using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,25 +14,25 @@ namespace IncidentHero.Agent.Tests;
 // The agent loop with a scripted model: one query, then findings, then the structured answer.
 public sealed class DiagnosisRunnerTests
 {
-    private static readonly IncidentWindow Window = new(Synthetic.Start, Synthetic.Start.AddMinutes(10));
+    private static readonly DateTimeOffset Start = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+    private static readonly IncidentWindow Window = new(Start, Start.AddMinutes(10));
 
     private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer)
     {
         var model = new ScriptedChatClient(
-            ScriptedChatClient.ToolCall("query_metrics", new() { ["promql"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
+            ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
             ScriptedChatClient.Text(answer));
+        var queryPrometheus = AIFunctionFactory.Create((string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""", "query_prometheus");
         var services = new ServiceCollection()
             .Configure<AgentOptions>(options =>
             {
                 options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
                 options.Answerer = new() { Model = "second:8b", ContextLength = 2000 };
             })
-            .AddSingleton(Window)
-            .AddIncidentAgent()
-            // The scripted model and a fake Grafana in place of Ollama and the lab.
-            .AddSingleton<IChatClient>(model)
-            .AddSingleton(new GrafanaClient(FakeHandler.Client(new FakeHandler((HttpStatusCode.OK, Fixture.Text("prom-range.json"))))));
+            .AddIncidentAgent([new QueryTool(queryPrometheus, new Dictionary<string, object?>())])
+            // The scripted model in place of Ollama.
+            .AddSingleton<IChatClient>(model);
         using var provider = services.BuildServiceProvider();
         var recorder = provider.GetRequiredService<RunRecorder>();
 
@@ -62,14 +64,14 @@ public sealed class DiagnosisRunnerTests
             [("Q1", "quote not found in the call's output"), ("Q7", "no such call in this run")],
             result.InventedEvidence.Select(item => (item.CallId, item.Reason)));
         var call = Assert.Single(recorder.Calls);
-        Assert.Equal("query_metrics", call.Tool);
+        Assert.Equal("query_prometheus", call.Tool);
         // Both investigation turns: the tool call (100) and the findings (200).
         Assert.Equal(300, result.InvestigationTokens.Input);
         Assert.Equal("ledger-api's settle route answers 200 at 20/s (Q1).", result.Findings);
 
         // The investigation has the tools and the run's instructions as its system message.
         var (firstMessages, firstOptions) = model.Requests[0];
-        Assert.Equal(3, firstOptions?.Tools?.Count);
+        Assert.Equal(["query_prometheus"], firstOptions?.Tools?.Select(tool => tool.Name));
         Assert.Equal(("first:4b", 1000), ModelSettings(firstOptions));
         Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
 
@@ -101,15 +103,15 @@ public sealed class DiagnosisRunnerTests
         try
         {
             var recorder = new RunRecorder();
-            recorder.Add(new ToolCall("Q1", "query_logs", "{x=\"1\"", "10:00:00 to 10:10:00", "query-error", "Q1 logs ...", 12));
+            recorder.Add(new ToolCall("Q1", "query_logs", JsonSerializer.SerializeToElement(new { logql = "{x=\"1\"" }), "error", "Q1 logs ...", 12));
             var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
 
-            var folder = RunWriter.Write(root, Synthetic.Start, Models("qwen3.5:4b", "qwen3:8b"), Window, failed, recorder);
+            var folder = RunWriter.Write(root, Start, Models("qwen3.5:4b", "qwen3:8b"), Window, failed, recorder);
 
             Assert.False(File.Exists(Path.Combine(folder, "diagnosis.json")));
             Assert.Equal("not json", File.ReadAllText(Path.Combine(folder, "raw-answer.txt")));
             var record = File.ReadAllText(Path.Combine(folder, "run.json"));
-            Assert.Contains("\"rejectedQueries\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            Assert.Contains("\"failedCalls\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
             Assert.Contains("\"output\": \"Q1 logs ...\"", record, StringComparison.Ordinal);
             Assert.Contains("\"investigator\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
             Assert.Contains("\"answerer\": \"qwen3:8b\"", record, StringComparison.Ordinal);

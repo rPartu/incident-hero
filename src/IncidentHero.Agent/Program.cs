@@ -3,18 +3,20 @@
 //
 //   dotnet run --project src/IncidentHero.Agent -- diagnose [--window <n>m | --from <time> --to <time>]
 //
-// It only reads telemetry, through Grafana's datasource proxy, and never changes the lab. The models
-// and the addresses of Ollama and Grafana come from appsettings.json (the "Agent" section). Each run
+// It only reads telemetry, through Grafana's MCP server, and never changes the lab. The models and the
+// addresses of Ollama and the MCP server come from appsettings.json (the "Agent" section). Each run
 // is saved under artifacts/runs/ in this repo: diagnosis.json and run.json, which holds every query
 // the agent sent and exactly what it got back.
-using IncidentHero.Agent;
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
-using IncidentHero.Agent.Telemetry;
+using IncidentHero.Agent.Incident;
+using IncidentHero.Agent.Runs;
+using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
+using ModelContextProtocol;
 using OllamaSharp.Models.Exceptions;
 
 var startedAt = DateTimeOffset.UtcNow;
@@ -33,12 +35,8 @@ if (repoRoot is null)
 // The settings are read from next to the binary, so they apply whichever folder the agent runs from.
 // The arguments are a command, not configuration, so they aren't passed to the host.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
-builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection("Agent"));
-builder.Services.AddSingleton(window);
-builder.Services.AddIncidentAgent();
-using var host = builder.Build();
-
-var options = host.Services.GetRequiredService<IOptions<AgentOptions>>().Value;
+var settings = builder.Configuration.GetSection("Agent");
+var options = settings.Get<AgentOptions>()!;
 using var cancel = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
 {
@@ -51,23 +49,23 @@ Console.WriteLine($"Answerer:     {options.Answerer.Model} (context {options.Ans
 Console.WriteLine($"Incident:     {window}");
 Console.WriteLine($"Baseline:     {window.Baseline}");
 
-string discovery;
-try
+await using var grafana = await ConnectToGrafanaAsync();
+if (grafana is null)
 {
-    discovery = await Discovery.DescribeAsync(host.Services.GetRequiredService<GrafanaClient>(), window, cancel.Token);
+    return Fail($"Grafana's MCP server at {options.Grafana.McpEndpoint} can't be reached.\nIs the lab running? See the README.");
 }
-catch (HttpRequestException ex)
-{
-    return Fail($"{ex.Message}\nIs the lab running? See the README.");
-}
+
+builder.Services.Configure<AgentOptions>(settings);
+builder.Services.AddIncidentAgent(grafana.Tools);
+using var host = builder.Build();
 
 Console.WriteLine("Investigating...");
 var recorder = host.Services.GetRequiredService<RunRecorder>();
-recorder.CallRecorded += call => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {call.Id} {call.Tool} {call.Outcome}: {call.Query.ReplaceLineEndings(" ")}");
+recorder.CallRecorded += call => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {call.Id} {call.Tool} {call.Outcome}: {call.Arguments}");
 RunResult result;
 try
 {
-    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window, discovery), cancel.Token);
+    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window), cancel.Token);
 }
 catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
 {
@@ -82,9 +80,9 @@ catch (OperationCanceledException) when (cancel.IsCancellationRequested)
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
 Console.WriteLine();
-var rejected = recorder.Calls.Count(call => call.Outcome == "query-error");
+var failed = recorder.Calls.Count(call => call.Outcome == "error");
 var pastLimit = recorder.Calls.Count(call => call.Outcome == "limit");
-Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {rejected} rejected, in {result.Duration.TotalSeconds:0} s. {pastLimit} more were refused, past the limit.");
+Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {failed} failed, in {result.Duration.TotalSeconds:0} s. {pastLimit} more were refused, past the limit.");
 if (result.Diagnosis is { } diagnosis)
 {
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));
@@ -99,6 +97,18 @@ else
 }
 Console.WriteLine($"Saved in {folder}");
 return result.Diagnosis is null ? 2 : 0;
+
+async Task<GrafanaTools?> ConnectToGrafanaAsync()
+{
+    try
+    {
+        return await GrafanaTools.ConnectAsync(options.Grafana.McpEndpoint, window, cancel.Token);
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TimeoutException or McpException)
+    {
+        return null;
+    }
+}
 
 static string? FindRepoRoot(string folder)
 {
