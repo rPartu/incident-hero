@@ -25,4 +25,21 @@ run with our own Grafana client.
   query came back empty. The findings still describe a healthy baseline "at ~9.7-16.5 req/s", which no query showed.
 
 After this run the instructions say when to use "range", show a filter by level, and say why to drop the stack
-traces. The effect on the model isn't measured yet.
+traces.
+
+## Second run on the same window, with that advice (2026-12-28)
+
+The same answer: **payments-api, `dependency-failing`**, this time with a confidence of 0. It took 153 s, with 206,788
+tokens in and 5,814 out for the investigation. 15 queries ran, of which 3 failed, and 8 more were refused past the limit.
+The largest output was 5,407 characters.
+
+- **No log lines were read with "instant" any more**, and it used the filter by level.
+- **The three failures were new ones:** the metric tool's `startTime` and `endTime` given to the log tool, which calls
+  them `startRfc3339` and `endRfc3339`; a count without `sum by`, which made more than 500 series; and `|=~`.
+- **It still left out `| drop exception_stacktrace`**, and asked for the "full" format, so one result held a
+  single log line.
+- **Again no trace and no latency.** It asked for traces only after the limit.
+- **All 3 quotes were flagged.** They reword real results.
+
+One run each way doesn't show whether the advice helped. The instructions aren't tuned further on this one
+scenario: Phase 2 compares versions on the whole golden test set, with several runs each.
