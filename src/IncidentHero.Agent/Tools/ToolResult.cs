@@ -35,7 +35,7 @@ public sealed record ToolResult(string Outcome, string Text)
         if (output.IsEmpty)
         {
             var where = range is null ? "" : $" between {ValueText.Time(range.Start)} and {ValueText.Time(range.End)} UTC";
-            return new("no-data", $"{heading}\nNo data: the query is valid but matched nothing{where}.");
+            return new("no-data", $"{heading}\nNo data: the query is valid but matched nothing{where}. A name that doesn't exist also gives no data: check the names against the lists in your instructions.");
         }
         return new("ok", output.ToString());
     }

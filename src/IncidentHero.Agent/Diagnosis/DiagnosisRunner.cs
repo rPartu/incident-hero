@@ -18,7 +18,7 @@ public sealed class DiagnosisRunner(
     RunRecorder recorder)
 {
     // camelCase names, read case-insensitively, for the schema the model fills in and for reading it.
-    private static readonly JsonSerializerOptions AnswerJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions AnswerJson = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
 
     // The instructions describe this run (its window and what the lab's telemetry holds), so they are
     // sent as the conversation's system message rather than built into the agents.

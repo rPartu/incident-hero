@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 
 namespace IncidentHero.Agent.Diagnosis;
 
@@ -13,5 +14,5 @@ public sealed record Diagnosis(
     string Mechanism,
     [property: Description("The observations the diagnosis rests on, each citing the query call it comes from.")]
     IReadOnlyList<Evidence> Evidence,
-    [property: Description("How sure you are, from 0 to 1.")]
-    double Confidence);
+    [property: Description("How sure you are, in percent."), Range(0, 100)]
+    int Confidence);

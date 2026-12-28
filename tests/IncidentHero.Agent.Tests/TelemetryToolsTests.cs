@@ -53,7 +53,7 @@ public sealed class TelemetryToolsTests
 
         var text = await tools.QueryLogs("{service_name=\"ledger-api\"} | detected_level=\"error\"", ct: TestContext.Current.CancellationToken);
 
-        Assert.EndsWith("No data: the query is valid but matched nothing between 10:00:00 and 10:10:00 UTC.", text, StringComparison.Ordinal);
+        Assert.Contains("No data: the query is valid but matched nothing between 10:00:00 and 10:10:00 UTC.", text, StringComparison.Ordinal);
         Assert.DoesNotContain("ERROR", text, StringComparison.Ordinal);
         Assert.Equal("no-data", recorder.Calls.Single().Outcome);
     }

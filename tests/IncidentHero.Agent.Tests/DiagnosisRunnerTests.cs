@@ -51,7 +51,7 @@ public sealed class DiagnosisRunnerTests
                 { "callId": "Q1", "quote": "p95 4.2 s", "observation": "Made up." },
                 { "callId": "Q7", "quote": "anything", "observation": "No such call." }
               ],
-              "confidence": 0.6
+              "confidence": 60
             }
             """);
 
@@ -85,7 +85,7 @@ public sealed class DiagnosisRunnerTests
     [Fact]
     public async Task An_answer_with_a_category_off_the_list_fails_and_keeps_the_raw_answer()
     {
-        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [], "confidence": 0.1 }""";
+        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [], "confidence": 10 }""";
 
         var (result, _, _) = await RunAsync(answer);
 

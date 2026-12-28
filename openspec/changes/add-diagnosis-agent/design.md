@@ -265,12 +265,14 @@ The instructions say, in this order:
 ```csharp
 public sealed record Diagnosis(
     string Component, Category Category, string Mechanism,
-    IReadOnlyList<Evidence> Evidence, double Confidence);
+    IReadOnlyList<Evidence> Evidence, int Confidence);
 public sealed record Evidence(string CallId, string Quote, string Observation);
 ```
 
 `Category` is an enum, so the schema lists its values and a category that isn't on the list fails
-deserialisation. The run is then recorded as failed with the raw answer kept (spec: the model
+deserialisation. The schema also limits call IDs to the form Q3, quotes to 200 characters and
+confidence to 0-100: in the first live run the model cited the framework's call IDs, quoted whole
+results and answered 65. The run is then recorded as failed with the raw answer kept (spec: the model
 answers outside the format).
 
 ### 10. Telling the agent what telemetry exists

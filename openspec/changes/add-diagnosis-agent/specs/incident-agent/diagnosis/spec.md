@@ -48,7 +48,7 @@ investigates and the agent that gives the structured answer SHALL each have thei
 ### Requirement: The diagnosis is structured
 A diagnosis SHALL name one component (a lab service, or a dependency seen only from a service such
 as the payment provider, the database or the broker), one category from a fixed list, a short
-mechanism, the evidence it rests on, and a confidence from 0 to 1. It SHALL be printed and saved
+mechanism, the evidence it rests on, and a confidence from 0 to 100. It SHALL be printed and saved
 as JSON.
 
 #### Scenario: A complete diagnosis

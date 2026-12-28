@@ -76,7 +76,9 @@ var recorder = host.Services.GetRequiredService<RunRecorder>();
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 
 Console.WriteLine();
-Console.WriteLine($"{recorder.Calls.Count} queries ({recorder.Calls.Count(call => call.Outcome == "query-error")} rejected) in {result.Duration.TotalSeconds:0} s.");
+var rejected = recorder.Calls.Count(call => call.Outcome == "query-error");
+var pastLimit = recorder.Calls.Count(call => call.Outcome == "limit");
+Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {rejected} rejected, in {result.Duration.TotalSeconds:0} s. {pastLimit} more were refused, past the limit.");
 if (result.Diagnosis is { } diagnosis)
 {
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));

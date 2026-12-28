@@ -1,12 +1,15 @@
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-// One observation behind a diagnosis. CitationVerifier checks it against the run.
+// One observation behind a diagnosis. CitationVerifier checks it against the run. The pattern and the
+// length are part of the schema, so Ollama only lets the model write IDs like Q3 (not the framework's
+// own call IDs, which it also sees) and short quotes.
 public sealed record Evidence(
-    [property: Description("The ID of the query call, such as Q3.")]
+    [property: Description("The ID at the start of the query result, such as Q3."), RegularExpression("^Q[0-9]+$")]
     string CallId,
-    [property: Description("Text or a number copied exactly from that call's output.")]
+    [property: Description("The one line or number that shows it, copied exactly from that call's output."), MaxLength(200)]
     string Quote,
     [property: Description("What it shows, in one sentence.")]
     string Observation);

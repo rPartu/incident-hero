@@ -92,6 +92,21 @@ Not done yet: it needs Ollama and the GPU on Roger's machine. 5.1's live run and
   characters; 500 settlement-worker log lines folded to 6 messages, 4,400 characters; a 13-span
   payment trace 5,400 characters before the attribute trimming above.
 
+## 5.1 First live run (2026-12-28, Roger's machine, healthy lab, `--window 5m`)
+
+`qwen3.5:4b` at a 32,768-token context took 4.1 GB, 100% on the GPU. The run finished in 130 s with a
+diagnosis in the right format. The lab was healthy, so the diagnosis itself (payments-api,
+dependency-slow) means nothing. What it showed:
+- **Both citations were flagged as invented, because of the IDs.** The model cited the framework's call
+  IDs (`call_omgjfpes`), which it also sees, instead of ours. It also quoted a whole result, and gave
+  a confidence of 65 where 0 to 1 was asked. The answer's schema now rules out all three.
+- **20 calls against a limit of 15.** The last 5 were refused, as designed, but the summary counted
+  them as queries. It now counts them apart.
+- **A mistyped metric name read as missing data.** The model asked for
+  `http_server_request_duration_bucket` (without `_seconds`), got "no data", and concluded the baseline
+  had no telemetry. "No data" now also says to check the names.
+- **It read a request rate of 15 per second as a latency of 15 ms.** Not addressed; to watch in the Check.
+
 ## Checks run here
 
 - `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four
