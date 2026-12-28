@@ -2,21 +2,28 @@ using System.Text.Json;
 
 namespace IncidentHero.Agent.Telemetry.Results;
 
-// One trace from a TraceQL search, with the spans that matched.
+// One trace from a TraceQL search, with the spans that matched. Tempo returns only the first few of
+// them, so MatchedSpans can be higher than the number of Spans.
 public sealed record FoundTrace(
-    string Id, string RootService, string RootName, double DurationMs, DateTimeOffset Start, List<FoundSpans> Matches)
+    string Id, string RootService, string RootName, double DurationMs, DateTimeOffset Start, long MatchedSpans, List<FoundSpan> Spans)
 {
     // Reads the "traces" of a Tempo search.
     public static List<FoundTrace> ReadAll(JsonElement traces) =>
         [.. traces.EnumerateArray().Select(Read)];
 
-    private static FoundTrace Read(JsonElement trace) => new(
-        FullId(TempoJson.Text(trace, "traceID")),
-        TempoJson.Text(trace, "rootServiceName"),
-        TempoJson.Text(trace, "rootTraceName"),
-        TempoJson.Number(trace, "durationMs"),
-        UnixTime.FromNanoseconds(TempoJson.Number(trace, "startTimeUnixNano")),
-        [.. ReadSpanSets(trace).Select(FoundSpans.Read)]);
+    private static FoundTrace Read(JsonElement trace)
+    {
+        // A search that groups its spans gives one set per group; they are read as one list.
+        var spanSets = ReadSpanSets(trace).ToList();
+        return new FoundTrace(
+            FullId(TempoJson.Text(trace, "traceID")),
+            TempoJson.Text(trace, "rootServiceName"),
+            TempoJson.Text(trace, "rootTraceName"),
+            TempoJson.Number(trace, "durationMs"),
+            UnixTime.FromNanoseconds(TempoJson.Number(trace, "startTimeUnixNano")),
+            spanSets.Sum(set => TempoJson.Number(set, "matched")),
+            [.. spanSets.SelectMany(set => TempoJson.List(set, "spans")).Select(FoundSpan.Read)]);
+    }
 
     // Tempo has returned a single "spanSet", and now returns a list of "spanSets".
     private static IEnumerable<JsonElement> ReadSpanSets(JsonElement trace) =>

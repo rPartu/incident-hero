@@ -14,6 +14,7 @@ public sealed class TraceSearchFormatterTests
 
         // Tempo dropped the leading zero; the printed ID matches what log lines carry.
         Assert.Contains("trace 059ae3a394e219e02ed3b2982b0349cb  root load-generator: POST", text, StringComparison.Ordinal);
+        Assert.Contains("\n   4 spans matched, 2 shown\n", text, StringComparison.Ordinal);
         Assert.Contains("- ledger-api 1.0 ms  db.system.name=postgresql", text, StringComparison.Ordinal);
     }
 }

@@ -5,7 +5,7 @@ namespace IncidentHero.Agent.Tools.Formatting;
 // Writes the traces a search found, longest first, each with the spans that matched:
 //
 //   trace 059ae3a394e219e02ed3b2982b0349cb  root load-generator: POST  14 ms  started 10:00:00
-//      1 spans matched
+//      4 spans matched, 1 shown
 //      - ledger-api 1.0 ms  db.system.name=postgresql
 public static class TraceSearchFormatter
 {
@@ -30,16 +30,13 @@ public static class TraceSearchFormatter
 
     private static string FormatTrace(FoundTrace trace)
     {
-        var text = new List<string>
-        {
+        var shown = trace.MatchedSpans > trace.Spans.Count ? $", {trace.Spans.Count} shown" : "";
+        string[] text =
+        [
             $"trace {trace.Id}  root {trace.RootService}: {trace.RootName}  {ValueText.Milliseconds(trace.DurationMs)}  started {ValueText.Time(trace.Start)}",
-        };
-        foreach (var match in trace.Matches)
-        {
-            var shown = match.Matched > match.Spans.Count ? $", {match.Spans.Count} shown" : "";
-            text.Add($"   {match.Matched} spans matched{shown}");
-            text.AddRange(match.Spans.Select(FormatSpan));
-        }
+            $"   {trace.MatchedSpans} spans matched{shown}",
+            .. trace.Spans.Select(FormatSpan),
+        ];
         return string.Join('\n', text);
     }
 
