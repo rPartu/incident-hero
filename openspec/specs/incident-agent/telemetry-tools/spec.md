@@ -2,9 +2,9 @@
 
 ## Purpose
 
-The agent's three query tools, for logs, metrics and traces: the agent writes the queries, and
-the tools run them, report errors so the agent can correct them, and keep each result small and
-citable.
+The agent's query tools, for logs, metrics and traces, which it gets from the lab's Grafana MCP server:
+the agent writes the queries, failed calls come back as text so it can correct them, and each
+result is small and citable.
 
 ## Requirements
 
