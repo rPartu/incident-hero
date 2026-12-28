@@ -8,7 +8,7 @@
 - [x] 1.2 Send a broken query of each kind (LogQL syntax error, an unknown PromQL function, a bad TraceQL attribute), an empty-result query and a deliberately slow one (a log query over 2 hours with no filter), and save the responses as fixtures. Record in the notes each backend's status code and error text. Verify:
   - each response maps to exactly one row of decision 5's table, and the table is corrected if not;
   - the notes give the time the slow query took, and the 30 s limit is kept or changed with a reason.
-- [ ] 1.3 On the machine that will run the Check (needs Ollama and a GPU; can't be done in a cloud container), pull `qwen3.5:4b` and `qwen3:8b` (decision 3) and run a 20-line console sample with each: `OllamaApiClient` as `IChatClient` with `num_ctx` 32768, `ChatClientAgent` with one dummy tool, one tool call, then `RunAsync<T>` on a second agent with no tools, and one request to write a LogQL count by field for a given selector. Record the GPU and its memory, each model's memory use with that context (`ollama ps`), tokens per second, and whether the tool call, the structured answer and the query are right. Verify:
+- [x] 1.3 (done with the live runs instead of a sample, and without `qwen3:8b`: see the notes) On the machine that will run the Check (needs Ollama and a GPU; can't be done in a cloud container), pull `qwen3.5:4b` and `qwen3:8b` (decision 3) and run a 20-line console sample with each: `OllamaApiClient` as `IChatClient` with `num_ctx` 32768, `ChatClientAgent` with one dummy tool, one tool call, then `RunAsync<T>` on a second agent with no tools, and one request to write a LogQL count by field for a given selector. Record the GPU and its memory, each model's memory use with that context (`ollama ps`), tokens per second, and whether the tool call, the structured answer and the query are right. Verify:
   - neither model spills to the CPU (`ollama ps` shows 100% GPU), or the context is cut until it doesn't and the notes say to what;
   - the better model, the Ollama version and the context length are recorded, and go into `appsettings.json`;
   - the two-call approach in decision 9 works, or the notes say what failed and the design is updated.
@@ -64,7 +64,7 @@
 
 ## 7. Check
 
-- [ ] 7.1 Run the proposal's Check on the machine from 1.3, with provider-timeouts: apply, start the lab from the workspace, wait 20 minutes so that the baseline is healthy traffic, trigger, wait 5 minutes, `diagnose --window 10m`, then `reset`. Record in `notes.md` the diagnosis, the number of tool calls and how many were rejected queries, tokens, duration, the largest tool output in characters, and whether the component and category match decision 11's intent. Verify:
+- [x] 7.1 Run the proposal's Check on the machine from 1.3, with provider-timeouts: apply, start the lab from the workspace, wait 20 minutes so that the baseline is healthy traffic, trigger, wait 5 minutes, `diagnose --window 10m`, then `reset`. Record in `notes.md` the diagnosis, the number of tool calls and how many were rejected queries, tokens, duration, the largest tool output in characters, and whether the component and category match decision 11's intent. Verify:
   - the run saved `diagnosis.json` and `run.json`, with a category from the list;
   - `inventedEvidence` is empty, or the notes list what was invented;
   - no tool output in `run.json` is over 6,000 characters;

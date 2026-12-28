@@ -177,6 +177,8 @@ the answer; the largest output was 3,036 characters.
 
 For Phase 2: the category is the weak point (0 of 2), and the confidence means little (95, then 0).
 
+`reset` then removed the workspace and the lab's ledger data.
+
 ## Checks run here
 
 - `dotnet build` (no warnings), `dotnet format --verify-no-changes`, and `dotnet test` for all four
