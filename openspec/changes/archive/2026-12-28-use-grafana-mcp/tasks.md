@@ -5,4 +5,4 @@
 - [x] 3. Rewrite the query part of the instructions for the MCP tools. Verify: every example query was run against the lab.
 - [x] 4. Remove the Grafana client, the JSON readers, the formatters, discovery and their tests. Sort the rest into folders. Verify: build, format and tests pass.
 - [x] 5. Update the README. Verify: its ports, folders and commands match the code.
-- [ ] 6. Run the proposal's Check on Roger's machine and record both runs here in `notes.md`.
+- [x] 6. Run the proposal's Check on Roger's machine and record both runs here in `notes.md`.

@@ -100,7 +100,7 @@ queries never show up in the data it investigates.
 - **THEN** the lab's Loki, Prometheus and Tempo hold no telemetry from the agent
 
 ### Requirement: A missing model server or lab is reported plainly
-When the model server or Grafana can't be reached, the agent SHALL stop with a message that names
+When the model server or Grafana's MCP server can't be reached, the agent SHALL stop with a message that names
 what it couldn't reach and its address, and a non-zero exit code, without saving a diagnosis.
 
 #### Scenario: The model server is not running
@@ -109,4 +109,4 @@ what it couldn't reach and its address, and a non-zero exit code, without saving
 
 #### Scenario: The lab is not running
 - **WHEN** `diagnose` is run with no lab running
-- **THEN** it exits non-zero with a message naming Grafana's address
+- **THEN** it exits non-zero with a message naming the MCP server's address

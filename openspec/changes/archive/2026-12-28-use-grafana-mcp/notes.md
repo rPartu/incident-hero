@@ -43,3 +43,18 @@ The largest output was 5,407 characters.
 
 One run each way doesn't show whether the advice helped. The instructions aren't tuned further on this one
 scenario: Phase 2 compares versions on the whole golden test set, with several runs each.
+
+## Healthy lab (2026-12-28, `--window 5m`)
+
+The Check passes: the run finished with a diagnosis in 152 s, `run.json` shows calls to the MCP server's tools, and
+the largest output was 6,098 characters (the 6,000 cap, plus the call ID and the note that it was cut). 15 queries
+ran, of which 4 failed, and 2 more were refused past the limit. The investigation took 206,972 tokens in and 5,115 out.
+
+Nothing was wrong with the lab, and the answer was **payments-api, `dependency-slow`, with a confidence of 0**.
+
+- **It made an incident out of one p95 point:** 80 ms, between points of about 24 ms. All requests succeeded, no
+  error was logged, and no trace had an error.
+- **It claimed things no query showed:** a baseline p95 it never asked for, and traces over 500 ms when those it got took
+  about 20-30 ms. All 3 quotes were flagged.
+- **It gave the log tool `startTime` and `endTime` again**, as in the second run: 3 of the 7 failures in those two runs.
+  This is the first thing to try when Phase 2 compares versions.
