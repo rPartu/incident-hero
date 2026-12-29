@@ -23,17 +23,23 @@ investigates:
   when nothing changed between the baseline and the window, and that a single unusual point is not an
   incident.
 - **Exact quotes:** the answer request says what an exact quote is (one or more whole lines copied
-  from the output, not a sentence about them), and the run gets one chance to repair flagged evidence.
+  from the output, not a sentence about them), and the run gets one chance to correct flagged evidence.
   When the check flags evidence, the answering agent is shown each flagged quote, why it was flagged
-  and the output of the call it cited, and is asked for the answer again. The repaired answer is
-  checked the same way, and the run record keeps both checks, so Phase 2 can count first-try quotes
-  and repaired ones separately.
+  and the output of the call it cited, and is asked for the answer again. The corrected evidence is
+  checked the same way, and the run record keeps both checks.
+- **Grading uses the first check.** "No invented evidence" is judged on the evidence as first given. The
+  check only asks whether a quote appears in the call's output, not whether it supports the
+  observation, so a correction could swap a quote that rightly failed for any real line. The correction gives
+  readable evidence, and tells reworded quotes (fixed by the correction) from invented ones (not fixed by it),
+  without lifting the score. Checking that a quote supports its observation is for Phase 2's judge.
 
 ## Out of scope
 - **The eval runner,** and measuring agreement across runs: that is Phase 2.
 - **Changing how the agent investigates:** its tools, its query advice and the tool argument names it
   gets wrong (`startTime` for the log tool). Phase 2 compares instruction versions on the whole golden
   set, not on one run.
+- **Checking that a quote supports its observation:** Phase 2's LLM judge, which already scores the
+  mechanism.
 - **Raising accuracy.** A single run on the healthy lab is noted, not required to say `no-fault`.
 - **Scenario answer keys:** none of the three scenarios is a healthy lab, so their keys don't change.
 
@@ -51,8 +57,8 @@ None.
 
 ### Modified Capabilities
 - `incident-agent/diagnosis`: the structured diagnosis loses its confidence and gains the `no-fault`
-  category. Flagged evidence gets one repair attempt, and the run record keeps the check before and
-  after the repair.
+  category. Flagged evidence gets one correction, the run record keeps the check before and after
+  the repair, and invented evidence is judged on the first.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
@@ -66,8 +72,8 @@ None.
 ## Check
 1. Start the lab and wait until it has run for more than twice the window.
 2. Run `diagnose --window 5m` on the healthy lab with the configured model. `diagnosis.json` has no
-   confidence. `run.json` shows the citation check, and the repair if anything was flagged. Whether the
-   answer is `no-fault`, and how many quotes were flagged before and after the repair, are noted, not
+   confidence. `run.json` shows the citation check, and the correction if anything was flagged. Whether the
+   answer is `no-fault`, and how many quotes were flagged before and after the correction, are noted, not
    required.
 3. Run the agent's tests: a scripted `no-fault` answer is saved, and a scripted answer with a reworded
-   quote gets one repair, with both checks in the record.
+   quote gets one correction, with both checks in the record.
