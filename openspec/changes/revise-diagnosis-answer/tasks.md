@@ -43,7 +43,7 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run the proposal's Check and record it in the change's `notes.md`:
+- [x] 3.1 Run the proposal's Check and record it in the change's `notes.md`:
   1. Build with no warnings, `dotnet format --verify-no-changes` is clean, and all four test projects pass.
   2. On Roger's machine, which has the GPU for the model: start the lab, wait for more than twice the
      window, and run `diagnose --window 5m`. `diagnosis.json` has no confidence, and `run.json` shows the

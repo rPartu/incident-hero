@@ -72,3 +72,26 @@ out, the answer 10,661 in and 869 out.
   second run. Of the other two, Q7 cites a query that failed, and Q10 leaves a label out.
 - **It didn't get to latency:** it asked for p95 for the first time (Q18), but its 15 queries were used up.
 - **The 4 failures:** 3 put a label filter after `sum by (...)`, and 1 gave the log tool `startTime` and `endTime`.
+
+After it, a `no-fault` answer is saved with the component `none`. Build, format and all 108 tests pass on
+commit 9f41bfe, which is the version the next three runs used.
+
+### Three runs in a row (same lab, commit 9f41bfe)
+
+| Run | Answer | Queries: ran / failed / refused | Flagged, first check | Flagged after | Correction tokens, in / out | Run time |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 | `none`, `no-fault` | 15 / 2 / 3 | 5 of 5 | 5 of 5 | 3,799 / 421 | 186 s |
+| 5 | `none`, `no-fault` | 15 / 11 / 11 | 4 of 4 | 2 of 4 | 2,837 / 366 | 194 s |
+| 6 | `payments-api`, `dependency-failing` | 15 / 1 / 9 | 4 of 4 | 4 of 4 | 5,445 / 419 | 229 s |
+
+- **The correction now returns evidence every time,** in about 400 tokens out, against 4,096 and nothing before.
+- **It fixed no quote that matters.** The two it "fixed" in run 5 quote "LIMIT: this run's 15 queries are used
+  up" from two refused queries, as evidence that there were no slow or failed traces. The check only looks for
+  the text, so it accepts them.
+- **7 of the 11 still flagged are exact except for the end:** the model adds closing brackets, quotes or
+  `...` after the copied text, as if to finish the JSON. The other 4 change the middle: 2 reorder or drop
+  fields, and 2 drop the quotes around the figures (one of them also shortens a figure).
+- **Run 4 is the first to compare latency** in the window and the baseline before answering.
+- **Run 6 is wrong, but not from nothing.** p95 latency of payments-api did rise, from 25 ms to 376 ms, in the
+  last minute of its window, and ledger-api's from 10 ms to 44 ms. The cause isn't known; no fault was
+  applied. The errors and retries in its mechanism are made up: its log searches found no errors.
