@@ -59,3 +59,16 @@ in and 991 out. `diagnosis.json` has no confidence, and `run.json` has the first
 After it, the correction runs without the model's thinking, and the quote rule asks for a short piece with
 nothing left out. All 108 tests pass with both. The first try of the agent's 5 lab tests failed while
 their test lab was starting, with a broken connection; they passed when run again on the same build.
+
+### Third run (same lab, commit 17edb66): failed, `settlement-worker` with `no-fault`
+
+The mechanism says "settlement-worker has no observable issues in telemetry compared to baseline", so the
+model found no fault but still named a component, and the run was recorded as failed. It took 140 s: 15
+queries ran, 4 of which failed, and 4 more were refused. The investigation took 168,494 tokens in and 4,049
+out, the answer 10,661 in and 869 out.
+
+- **The correction wasn't tried:** the run fails on the pairing before its quotes are checked.
+- **Checked by hand, with the same rule, 2 of its 4 quotes are exact** (Q13 and Q15), against 0 of 7 in the
+  second run. Of the other two, Q7 cites a query that failed, and Q10 leaves a label out.
+- **It didn't get to latency:** it asked for p95 for the first time (Q18), but its 15 queries were used up.
+- **The 4 failures:** 3 put a label filter after `sum by (...)`, and 1 gave the log tool `startTime` and `endTime`.
