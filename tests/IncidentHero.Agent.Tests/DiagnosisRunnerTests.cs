@@ -249,7 +249,10 @@ public sealed class DiagnosisRunnerTests
 
             using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "diagnosis.json")));
             Assert.Equal(["component", "category", "mechanism", "evidence"], saved.RootElement.EnumerateObject().Select(property => property.Name));
-            var schema = Assert.IsType<ChatResponseFormatJson>(model.Requests[^1].Options?.ResponseFormat).Schema.ToString();
+            var format = Assert.IsType<ChatResponseFormatJson>(model.Requests[^1].Options?.ResponseFormat).Schema!.Value;
+            // The model has to give at least one piece of evidence.
+            Assert.Equal(1, format.GetProperty("properties").GetProperty("evidence").GetProperty("minItems").GetInt32());
+            var schema = format.ToString();
             Assert.Contains("no-fault", schema, StringComparison.Ordinal);
             Assert.DoesNotContain("confidence", schema, StringComparison.OrdinalIgnoreCase);
         }

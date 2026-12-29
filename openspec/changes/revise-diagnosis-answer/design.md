@@ -49,7 +49,8 @@ signal. Neither names a fault. The opening line, the task and the answer request
 may be wrong: they used to tell the model to find a fault.
 
 An answer with an empty evidence list fails too. Without that, a `no-fault` with nothing behind it
-would pass as having no invented evidence.
+would pass as having no invented evidence. The first live run gave exactly that, so the schema now
+asks for at least one piece (`minItems`), and the instructions say what shows a healthy system.
 
 ### 3. What an exact quote is, said where the model reads it
 Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters

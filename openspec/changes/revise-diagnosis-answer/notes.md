@@ -22,4 +22,18 @@ agent's tests are scripted.
 
 ## 3.1 Live run on the healthy lab
 
-Not done yet: it needs the machine with the GPU.
+### First run (`--window 5m`, `qwen3.5:4b`, commit 62cb546): right answer, no evidence
+
+**`none`, `no-fault`**, which is right, but with an empty evidence list, so the run was recorded as failed.
+It took 252 s: 15 queries ran, 8 of which failed, and 13 more were refused. The investigation took 216,767
+tokens in and 7,664 out, the answer 10,784 in and 528 out.
+
+- **There was evidence to quote.** Q5 and Q6 show every route answering 200 or 201 at 20 a second in the
+  baseline and in the window, and five log searches found no errors or warnings.
+- **It said latency was stable and never asked for it.** No query was about latency, and no trace was
+  searched. A slow lab could have got the same answer. The citation check can't see this: it checks quotes, not the mechanism.
+- **The investigation ended without a summary** (`findings` is empty), after 13 refused calls.
+- **The 8 failures:** 4 put a label filter after the closing bracket of `sum by (...)`, which the instructions
+  warn about; 3 gave the log tool `startTime` and `endTime`, as in earlier runs; 1 made up LogQL syntax.
+
+After it, the schema asks for at least one piece of evidence, and the instructions say what shows a healthy system.

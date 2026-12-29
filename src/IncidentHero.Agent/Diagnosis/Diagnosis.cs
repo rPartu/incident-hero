@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 
 namespace IncidentHero.Agent.Diagnosis;
 
@@ -11,7 +12,7 @@ public sealed record Diagnosis(
     Category Category,
     [property: Description("In one or two sentences, how the fault produces what the telemetry shows.")]
     string Mechanism,
-    [property: Description("The observations the diagnosis rests on, each citing the query call it comes from.")]
+    [property: Description("The observations the diagnosis rests on, each citing the query call it comes from."), MinLength(1)]
     IReadOnlyList<Evidence> Evidence)
 {
     // The component of a no-fault diagnosis.
