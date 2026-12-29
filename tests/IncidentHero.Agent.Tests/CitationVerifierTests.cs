@@ -40,6 +40,38 @@ public sealed class CitationVerifierTests
     public void A_figure_is_accepted_only_when_it_is_a_whole_figure_in_the_output(string quote, string output, bool accepted) =>
         Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
 
+    // The first five are from real runs, shortened.
+    [Theory]
+    [InlineData("\"values\":[[1798574400,\"0.0087\"]]\"", "\"values\":[[1798574400,\"0.0087\"],[1798574460,\"0.0097\"]]}", true)]
+    [InlineData("\"values\":[[1798574820,\"0.0352\"],...]\"}", "\"values\":[[1798574820,\"0.0352\"],[1798574850,\"0.0361\"]]}", true)]
+    [InlineData("[1798574820,\"0.0352\"],...,[1798575120,\"0.3759\"]", "[1798574820,\"0.0352\"],[1798574850,\"0.0361\"],[1798575120,\"0.3759\"]", false)]
+    [InlineData("\"values\":[[1798574610,20],[1798574640,20.0028]", "\"values\":[[1798574610,\"20\"],[1798574640,\"20.0028\"]]", false)]
+    [InlineData("\"totalLinesScanned\":209898,\"linesReturned\":0}", "\"linesReturned\":0,\"totalLinesScanned\":209898}", false)]
+    [InlineData("\"values\":[[1798574400,\"0.00\"]]", "\"values\":[[1798574400,\"0.0087\"]]", false)]
+    [InlineData("\"data\":[]}", "{\"data\":[],\"hints\":{}}", true)]
+    [InlineData("\"data\":[]", "{\"data\":[{\"metric\":{}}]}", false)]
+    [InlineData("\"exception_type\":\"\"", "\"exception_type\":\"TimeoutException\"", false)]
+    [InlineData("\"service_name\":\"pay\"}", "\"service_name\":\"payments-api\"", false)]
+    [InlineData("\"service_name\":\"payments\"}", "\"service_name\":\"payments-api\"", false)]
+    [InlineData("]}]}", "{\"data\":[{\"a\":[1]}]}", false)]
+    [InlineData("...", "{\"data\":[]}", false)]
+    public void Only_what_the_model_added_at_the_end_is_ignored(string quote, string output, bool accepted) =>
+        Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
+
+    [Theory]
+    [InlineData("limit", "the call was refused, so it has no result")]
+    [InlineData("error", "the call failed, so it has no result")]
+    public void Evidence_from_a_call_without_a_result_is_flagged(string outcome, string reason)
+    {
+        var recorder = new RunRecorder();
+        recorder.Add(new ToolCall("Q1", "search_tempo_traces", default, outcome, "Q1 search_tempo_traces\nLIMIT: this run's 15 queries are used up.", 0));
+
+        var flagged = Assert.Single(CitationVerifier.Find([new Evidence("Q1", "LIMIT: this run's 15 queries are used up", "No slow traces.")], recorder));
+
+        Assert.Equal(reason, flagged.Reason);
+        Assert.Null(flagged.FoundIn);
+    }
+
     [Fact]
     public void A_quote_cited_to_the_wrong_call_names_the_call_that_has_it()
     {

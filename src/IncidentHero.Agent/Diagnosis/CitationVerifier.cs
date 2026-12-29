@@ -3,13 +3,16 @@ using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-// Checks each piece of evidence against the run: its call must exist, and every line of its quote must
+// Checks each piece of evidence against the run: its call must exist and have worked, and every line of its quote must
 // appear in that call's output (whitespace collapsed, case ignored). Lines are checked one by one
 // because a quote may have several separate pieces, one per line.
 // This is what makes "no invented evidence" mechanical: a call ID alone would let the model attach any
 // claim to any call.
 public static partial class CitationVerifier
 {
+    // What a model adds after a copied piece, as if to finish the JSON.
+    private const string AddedAtTheEnd = "]}\"`,.… ";
+
     public static IReadOnlyList<InventedEvidence> Find(IReadOnlyList<Evidence> evidence, RunRecorder recorder) =>
         [.. evidence
             .Select(piece => (piece, reason: Reason(piece, recorder)))
@@ -18,41 +21,66 @@ public static partial class CitationVerifier
 
     private static string? FoundIn(string quote, RunRecorder recorder) => string.IsNullOrWhiteSpace(quote)
         ? null
-        : recorder.Calls.FirstOrDefault(call => QuotesOnly(call.Output, quote))?.Id;
+        : recorder.Calls.FirstOrDefault(call => call.Outcome == "ok" && QuotesOnly(call.Output, quote))?.Id;
 
     private static string? Reason(Evidence evidence, RunRecorder recorder)
     {
-        var output = recorder.OutputOf(evidence.CallId.Trim());
-        if (output is null)
+        if (recorder.Find(evidence.CallId.Trim()) is not { } call)
         {
             return "no such call in this run";
         }
-        if (string.IsNullOrWhiteSpace(evidence.Quote))
+        // Its output is our own message or the backend's, and says nothing about the system.
+        if (call.Outcome != "ok")
+        {
+            return call.Outcome == "limit" ? "the call was refused, so it has no result" : "the call failed, so it has no result";
+        }
+        if (!evidence.Quote.Any(char.IsLetterOrDigit))
         {
             return "no quote";
         }
-        return QuotesOnly(output, evidence.Quote) ? null : "quote not found in the call's output";
+        return QuotesOnly(call.Output, evidence.Quote) ? null : "quote not found in the call's output";
     }
 
     private static bool QuotesOnly(string output, string quote)
     {
         var source = Normalise(output);
-        return quote.Trim().Trim('"', '`')
+        return quote.Trim().TrimStart('"', '`')
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .All(line => Contains(source, Normalise(line)));
+            .All(line => ContainsUpToItsEnd(source, Normalise(line)));
+    }
+
+    // The line, or the line without some of the closing brackets, quotes, commas or dots at its end.
+    private static bool ContainsUpToItsEnd(string source, string line)
+    {
+        if (line.Length == 0 || Contains(source, line, wholeWord: false))
+        {
+            return true;
+        }
+        while (AddedAtTheEnd.Contains(line[^1], StringComparison.Ordinal))
+        {
+            line = line[..^1].TrimEnd();
+            // Going on would take away a value: "data":[] and "type":"" say that there is none.
+            if (line.TrimEnd('"') is "" or [.., '[' or '{' or ':'])
+            {
+                return false;
+            }
+            // The model closed the piece here, so its last word must end here too: "pay" isn't payments-api.
+            if (Contains(source, line, wholeWord: true))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // A figure at either end of the line must be a whole figure in the output: 0.9 isn't in 0.95, nor
     // 13 in 13.5021, nor 9.3 in 9.3e-05.
-    private static bool Contains(string source, string line)
+    private static bool Contains(string source, string line, bool wholeWord)
     {
-        if (line.Length == 0)
-        {
-            return true;
-        }
         var before = IsPartOfFigure(line[0]) ? @"(?<!\d)(?<!\d\.)" : "";
         var after = IsPartOfFigure(line[^1]) ? @"(?!\d|\.\d|e[-+]?\d)" : "";
-        return Regex.IsMatch(source, before + Regex.Escape(line) + after);
+        var end = wholeWord && char.IsLetterOrDigit(line[^1]) ? @"(?![\w-])" : "";
+        return Regex.IsMatch(source, before + Regex.Escape(line) + after + end);
     }
 
     private static bool IsPartOfFigure(char character) => char.IsAsciiDigit(character) || character == '.';

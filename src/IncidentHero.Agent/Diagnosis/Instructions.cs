@@ -79,15 +79,17 @@ public static class Instructions
     // the flagged evidence cites: the investigation can nearly fill the model's context by itself.
     public static string Correction(IReadOnlyList<Evidence> evidence, IReadOnlyList<InventedEvidence> flagged, RunRecorder recorder)
     {
+        // Not the refused and failed calls: there is nothing in them to quote.
         var outputs = flagged
             .Select(item => item.FoundIn ?? item.CallId.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(recorder.OutputOf)
-            .OfType<string>();
+            .Select(recorder.Find)
+            .Where(call => call?.Outcome == "ok")
+            .Select(call => call!.Output);
 
         return $"""
-            You investigated a payments system with telemetry queries and gave the evidence below. Some of its
-            quotes are not in the output of the query they cite.
+            You investigated a payments system with telemetry queries and gave the evidence below. Some of
+            it doesn't match the output of the query it cites.
 
             ## Your evidence
             {JsonSerializer.Serialize(evidence, RunWriter.Json)}

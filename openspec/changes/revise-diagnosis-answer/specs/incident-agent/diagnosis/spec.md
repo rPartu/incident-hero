@@ -20,7 +20,7 @@ instructions SHALL say when to give it, and that a single unusual data point is 
 
 ### Requirement: Flagged evidence gets one correction
 When the check flags any evidence, the run SHALL ask the answering agent once for corrected
-evidence, showing it each flagged quote, why it was flagged and the output of the call it cited.
+evidence, showing it each flagged quote, why it was flagged and the output of the call it cited, if it has one.
 Only the evidence may change. The corrected evidence SHALL be checked the same way, and the run
 record SHALL keep both checks. For grading, evidence SHALL count as invented when the first check
 flagged it, because the check can't tell whether a quote supports its observation.
@@ -64,9 +64,9 @@ as JSON.
 
 ### Requirement: Evidence cites a query and quotes its result
 Each piece of evidence SHALL cite the ID of the tool call it comes from and quote, exactly, one or
-more unbroken pieces of that call's output, each on its own line. After the answer, each citation SHALL be checked: evidence
-whose call doesn't exist, or whose quote has a line that doesn't appear in that call's output, SHALL
-be flagged as invented. A figure SHALL only match a whole figure, not part of one.
+more unbroken pieces of that call's output, each on its own line. After the answer, each citation SHALL
+be checked. Evidence SHALL be flagged as invented when its call doesn't exist or gave no result, or when
+a line of its quote isn't in that call's output. A figure SHALL only match a whole figure.
 
 #### Scenario: Evidence the tools returned
 - **WHEN** every piece of evidence cites a call of the run and quotes text found in that call's output
@@ -75,6 +75,14 @@ be flagged as invented. A figure SHALL only match a whole figure, not part of on
 #### Scenario: Invented evidence
 - **WHEN** a piece of evidence cites a call that doesn't exist, or quotes a figure that isn't in the cited call's output
 - **THEN** the run record lists it as invented, and the diagnosis is still saved
+
+#### Scenario: A copied piece that the model closed
+- **WHEN** a quote is a piece of the cited call's output followed by `]]`, `"}` or `...`
+- **THEN** the evidence is not flagged
+
+#### Scenario: Evidence from a query without a result
+- **WHEN** a piece of evidence cites a query that was refused past the limit, or that failed
+- **THEN** the evidence is flagged as invented, whatever it quotes
 
 #### Scenario: Part of a figure
 - **WHEN** a quote is `0.9` or `9.3`, and the cited call's output only has `0.95` or `9.3e-05`

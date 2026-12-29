@@ -95,3 +95,21 @@ commit 9f41bfe, which is the version the next three runs used.
 - **Run 6 is wrong, but not from nothing.** p95 latency of payments-api did rise, from 25 ms to 376 ms, in the
   last minute of its window, and ledger-api's from 10 ms to 44 ms. The cause isn't known; no fault was
   applied. The errors and retries in its mechanism are made up: its log searches found no errors.
+
+### The recorded runs, checked again with the final quote check
+
+The check now ignores what the model adds after a copied piece, and flags evidence from calls without a
+result. The model didn't run again: this is the same evidence, with the old and the new check.
+
+| Run | Flagged, first check: old, new | Flagged in the saved evidence: old, new |
+| --- | --- | --- |
+| 2 | 7, 7 of 7 | 7, 7 of 7 (the correction had failed) |
+| 4 | 5, 3 of 5 | 5, 2 of 5 |
+| 5 | 4, 4 of 4 | 2, 4 of 4 |
+| 6 | 4, 2 of 4 | 4, 0 of 4 |
+
+For runs 4 to 6 that is 9 of 13 on the first check and 6 of 13 after the correction. Run 3 had no saved
+diagnosis; 2 of the 4 quotes in its answer are flagged, as by hand. Run 6 shows the limit of the check:
+all its saved quotes are real, and its answer is still wrong.
+
+Build, format and all 123 tests pass: harness 36, agent 68, integration 15, scenario regression 4.

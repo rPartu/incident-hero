@@ -40,6 +40,9 @@
 - [x] 2.6 After the third live run: save a `no-fault` answer that names a component with `none`, and keep the
   named one in `run.json` (decision 2). Verify: a test reads both files back, with the evidence still
   checked and corrected, and a fault category with `none` still fails.
+- [x] 2.7 After the last live runs: ignore what the model adds after a copied piece, and flag evidence from
+  refused or failed calls (decision 3). Verify: tests with quotes from the runs, `"data":[]` against a
+  result with data still flagged, and the recorded runs checked again with the new code.
 
 ## 3. Verification
 

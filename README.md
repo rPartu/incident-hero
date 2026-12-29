@@ -260,7 +260,7 @@ compares against, so let the lab run for more than twice the window first: other
 the lab starting up. Each run is saved in `artifacts/runs/<time>/` (ignored by git):
 `diagnosis.json`, and `run.json` with every query the agent sent, exactly what it got back, how many
 calls failed, tokens and duration. Evidence the agent cites that isn't in the
-output of the query it names is listed under `inventedEvidence`, which is what counts when a run is
+output of the query it names, or that names a query without a result, is listed under `inventedEvidence`, which is what counts when a run is
 graded. The agent then gets one chance to correct its quotes: `diagnosis.json` has the corrected
 evidence, and `correction` in `run.json` has the evidence as first given and what is still not found.
 A `no-fault` answer always has the component `none`: if the model named one, it is in `run.json` as

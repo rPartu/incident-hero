@@ -73,6 +73,16 @@ the correction can fix it. A real figure used for the wrong thing still passes: 
 judge. It is done now because the check decides what counts as invented, so changing it later would
 make runs hard to compare.
 
+Two more rules came from the last three live runs, for the same reason:
+- **What the model adds after a copied piece is ignored:** closing brackets, quotes, commas and dots. It
+  copied the right text and then finished the JSON, which was 7 of the 11 quotes still flagged. They are
+  dropped one at a time until the piece matches. Dropping stops before it would empty a value, because
+  `"data":[]` says that nothing was found, and the last word or figure must end where the model closed it.
+  Anything changed in the middle is still flagged. What this can hide is that a list went on.
+- **A refused or failed call can't be cited.** A run quoted "LIMIT: this run's 15 queries are used up" as
+  evidence that there were no slow traces, and the text was there. The correction doesn't show these
+  outputs either.
+
 The rule is one constant, `Evidence.QuoteRule`, used in the four places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
 "Evidence" section, the answer request and the correction.
@@ -83,7 +93,7 @@ message built by `Instructions.Correction`:
 - the evidence it gave;
 - each flagged piece: its call ID, its quote and the reason. If another call's output has the quote,
   the check says which (`InventedEvidence.FoundIn`): two of the recorded runs only cited the wrong call;
-- the full output of each call involved, once per call;
+- the full output of each call involved that has a result, once per call;
 - the request: give the whole evidence list again, keep what was right, correct the rest from the
   outputs, and leave out a piece the outputs don't show.
 
