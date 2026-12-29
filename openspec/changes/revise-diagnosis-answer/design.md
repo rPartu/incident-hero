@@ -54,8 +54,15 @@ would pass as having no invented evidence.
 ### 3. What an exact quote is, said where the model reads it
 Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters
 (captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one unbroken
-piece of the output, character for character, at most 200 characters; don't reword it, and don't join
-separate pieces, but put each on its own line. That is what `CitationVerifier` already checks.
+piece of the output, character for character, at most 200 characters; don't reword it, don't round or shorten a number, and
+don't join separate pieces, but put each on its own line.
+
+`CitationVerifier` checks that, and gets stricter in one way: a line that starts or ends with a figure
+must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`, and
+`9.3` in `9.3e-05`. A rounded number, or one cut off by the 200-character limit, is now flagged, and
+the correction can fix it. A real figure used for the wrong thing still passes: that is for Phase 2's
+judge. It is done now because the check decides what counts as invented, so changing it later would
+make runs hard to compare.
 
 The rule is one constant, `Evidence.QuoteRule`, used in the four places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'

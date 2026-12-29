@@ -17,5 +17,5 @@ public sealed record Evidence(
     // How to quote, wherever the model is told: here, in the instructions and when it is asked to answer.
     // Results are one long line of JSON, so a quote is a piece of a line. CitationVerifier checks each
     // line of the quote on its own.
-    public const string QuoteRule = "Copy one unbroken piece of the output, character for character, at most 200 characters. Don't reword it, and don't join separate pieces: put each on its own line.";
+    public const string QuoteRule = "Copy one unbroken piece of the output, character for character, at most 200 characters. Don't reword it, don't round or shorten a number, and don't join separate pieces: put each on its own line.";
 }

@@ -62,7 +62,7 @@ as JSON.
 Each piece of evidence SHALL cite the ID of the tool call it comes from and quote, exactly, one or
 more unbroken pieces of that call's output, each on its own line. After the answer, each citation SHALL be checked: evidence
 whose call doesn't exist, or whose quote has a line that doesn't appear in that call's output, SHALL
-be flagged as invented.
+be flagged as invented. A figure SHALL only match a whole figure, not part of one.
 
 #### Scenario: Evidence the tools returned
 - **WHEN** every piece of evidence cites a call of the run and quotes text found in that call's output
@@ -71,6 +71,10 @@ be flagged as invented.
 #### Scenario: Invented evidence
 - **WHEN** a piece of evidence cites a call that doesn't exist, or quotes a figure that isn't in the cited call's output
 - **THEN** the run record lists it as invented, and the diagnosis is still saved
+
+#### Scenario: Part of a figure
+- **WHEN** a quote is `0.9` or `9.3`, and the cited call's output only has `0.95` or `9.3e-05`
+- **THEN** the evidence is flagged as invented
 
 ### Requirement: Each run leaves a record
 Each run SHALL save, next to its diagnosis and outside the workspace, a record of the models, the

@@ -39,8 +39,23 @@ public static partial class CitationVerifier
         var source = Normalise(output);
         return quote.Trim().Trim('"', '`')
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .All(line => source.Contains(Normalise(line), StringComparison.Ordinal));
+            .All(line => Contains(source, Normalise(line)));
     }
+
+    // A figure at either end of the line must be a whole figure in the output: 0.9 isn't in 0.95, nor
+    // 13 in 13.5021, nor 9.3 in 9.3e-05.
+    private static bool Contains(string source, string line)
+    {
+        if (line.Length == 0)
+        {
+            return true;
+        }
+        var before = IsPartOfFigure(line[0]) ? @"(?<!\d)(?<!\d\.)" : "";
+        var after = IsPartOfFigure(line[^1]) ? @"(?!\d|\.\d|e[-+]?\d)" : "";
+        return Regex.IsMatch(source, before + Regex.Escape(line) + after);
+    }
+
+    private static bool IsPartOfFigure(char character) => char.IsAsciiDigit(character) || character == '.';
 
     private static string Normalise(string text) => Whitespace().Replace(text.Trim(), " ").ToLowerInvariant();
 

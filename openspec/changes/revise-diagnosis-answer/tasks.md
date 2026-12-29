@@ -31,6 +31,8 @@
   correction and on `inventedEvidence` being the first check, and `openspec/config.yaml` on grading by it.
   Verify: a test reads a saved run back and finds `inventedEvidence` and `correction` with its
   fields, and finds no `correction` when nothing was flagged.
+- [x] 2.4 Make a quoted figure match only a whole figure (decision 3). Verify: tests with parts of
+  numbers (`0.9` in `0.95`, `13` in `13.5021`, `9.3` in `9.3E-05`) are flagged, and whole ones pass.
 
 ## 3. Verification
 

@@ -15,7 +15,7 @@ public sealed class CitationVerifierTests
 
     [Theory]
     [InlineData("0.00481 0.00499")]
-    [InlineData("range 10:00:00 to 10:10:00 UTC\nmin max mean\n0.00481  0.0")]
+    [InlineData("range 10:00:00 to 10:10:00 UTC\nmin max mean\n0.00481  0.00499")]
     public void A_quote_is_accepted_when_each_of_its_lines_is_in_the_output(string quote) =>
         Assert.Empty(Verify("Q1", quote));
 
@@ -26,6 +26,20 @@ public sealed class CitationVerifierTests
     public void Evidence_is_flagged_with_its_reason(string callId, string quote, string reason) =>
         Assert.Equal(reason, Assert.Single(Verify(callId, quote)).Reason);
 
+    [Theory]
+    [InlineData("0.9", "0.95", false)]
+    [InlineData("13", "13.5021", false)]
+    [InlineData("13.", "13.5021", false)]
+    [InlineData("5021", "13.5021", false)]
+    [InlineData("5", "215", false)]
+    [InlineData("9.3", "9.3E-05", false)]
+    [InlineData("0.9", "0.95 0.9", true)]
+    [InlineData("200", "200ms", true)]
+    [InlineData("5", "[1798569225,\"5\"]", true)]
+    [InlineData("\"durationMs\":13.5021", "{\"durationMs\":13.5021,\"kind\":\"server\"}", true)]
+    public void A_figure_is_accepted_only_when_it_is_a_whole_figure_in_the_output(string quote, string output, bool accepted) =>
+        Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
+
     [Fact]
     public void A_quote_cited_to_the_wrong_call_names_the_call_that_has_it()
     {
@@ -33,10 +47,10 @@ public sealed class CitationVerifierTests
         Assert.Null(Assert.Single(Verify("Q2", "7.7")).FoundIn);
     }
 
-    private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote)
+    private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote, string output = Output)
     {
         var recorder = new RunRecorder();
-        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", Output, 5));
+        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", output, 5));
         return CitationVerifier.Find([new Evidence(callId, quote, "x")], recorder);
     }
 }
