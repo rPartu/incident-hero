@@ -27,6 +27,10 @@ investigates:
   When the check flags evidence, the answering agent is shown each flagged quote, why it was flagged
   and the output of the call it cited, and is asked for the evidence again. Only the evidence may change. The corrected evidence is
   checked the same way, and the run record keeps both checks.
+- **The check itself changes,** after what the live runs showed. A figure only matches a whole figure
+  (`0.9` isn't in `0.95`), closing brackets, quotes, commas and dots that the model adds after a copied
+  piece are ignored, and evidence from a refused or failed query is always flagged. It is done now
+  because the check decides what counts as invented, so changing it later would make runs hard to compare.
 - **Grading uses the first check.** "No invented evidence" is judged on the evidence as first given. The
   check only asks whether a quote appears in the call's output, not whether it supports the
   observation, so a correction could swap a quote that rightly failed for any real line. The correction gives
@@ -62,9 +66,9 @@ None.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
-  `Instructions`, `DiagnosisRunner`), `Runs/RunResult.cs` and how `Program` prints the answer.
+  `Instructions`, `DiagnosisRunner`, `CitationVerifier`), `Runs/` and how `Program` prints the answer.
 - **Tests:** `tests/IncidentHero.Agent.Tests/DiagnosisRunnerTests.cs`, which scripts the model's
-  answers, gains cases for the correction and for `no-fault`.
+  answers, gains cases for the correction and for `no-fault`, and `CitationVerifierTests.cs` for the check.
 - **Docs:** the README's description of the diagnosis, and the confidence in `openspec/config.yaml`'s
   project context.
 - **No new packages**, and no change to the lab, the tools or the scenarios.

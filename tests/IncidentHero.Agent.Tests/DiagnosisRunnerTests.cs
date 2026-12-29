@@ -215,6 +215,21 @@ public sealed class DiagnosisRunnerTests
     }
 
     [Fact]
+    public void The_correction_leaves_out_the_output_of_a_call_without_a_result()
+    {
+        var recorder = new RunRecorder();
+        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", "Q1 query_prometheus\n{\"data\":[]}", 5));
+        recorder.Add(new ToolCall("Q2", "search_tempo_traces", default, "limit", "Q2 search_tempo_traces\nLIMIT: no more queries.", 0));
+        Evidence[] evidence = [new("Q1", "p95 4.2 s", "x"), new("Q2", "no slow traces", "x")];
+
+        var request = Instructions.Correction(evidence, CitationVerifier.Find(evidence, recorder), recorder);
+
+        Assert.Contains("Q1 query_prometheus", request, StringComparison.Ordinal);
+        Assert.Contains("- Q2, \"no slow traces\": the call was refused, so it has no result", request, StringComparison.Ordinal);
+        Assert.DoesNotContain("LIMIT: no more queries.", request, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_quote_still_invented_after_the_correction_is_recorded_both_times()
     {
         var (result, _, _) = await RunAsync(Answer("ledger-api", "query-performance", "p95 4.2 s"), Evidence("p95 5 s"));

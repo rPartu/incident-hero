@@ -67,8 +67,8 @@ results and shortened them to fit, so the rule now asks for the short part and s
 number (`"totalLinesScanned":1234`) is made up, so a model that copies the example is flagged.
 
 `CitationVerifier` checks that, and gets stricter in one way: a line that starts or ends with a figure
-must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`, and
-`9.3` in `9.3e-05`. A rounded number, or one cut off by the 200-character limit, is now flagged, and
+must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`,
+`9.3` in `9.3e-05` and `5` in `-5`. A rounded number, or one cut off by the 200-character limit, is now flagged, and
 the correction can fix it. A real figure used for the wrong thing still passes: that is for Phase 2's
 judge. It is done now because the check decides what counts as invented, so changing it later would
 make runs hard to compare.
@@ -141,18 +141,21 @@ is no `correction` when nothing was flagged. The console prints both counts: "In
 the first check, 1 after the correction".
 
 ### 6. Tests
-`DiagnosisRunnerTests` scripts the model's replies with `ScriptedChatClient`. Each spec scenario is
-one test:
+`DiagnosisRunnerTests` scripts the model's replies with `ScriptedChatClient`:
 - a clean answer: no correction asked for (the script has no fourth reply, so an extra request would
   fail);
-- a `no-fault` answer with `none`: saved; with another component: saved with `none`; `none` with a fault category: failed, answer kept;
+- a `no-fault` answer with `none`: saved; with another component: saved with `none`; `none` with a
+  fault category: failed, answer kept;
 - a reworded quote, then a correction with the real lines: diagnosis saved with the corrected
   evidence, `inventedEvidence` has it, `stillInvented` doesn't;
 - an invented figure, then a real line in its place: still in `inventedEvidence`;
-- a correction that isn't JSON: first answer saved, failure recorded.
+- a correction that isn't JSON, has no evidence, or fails with the model server: first answer saved,
+  failure recorded.
 
-The correction test also checks the request: the flagged quote, the reason and the cited output are in
-its last message. The existing tests lose their `confidence`.
+They also check the correction's request, a single message: it has the flagged quote, the reason and the
+cited output, but not the output of a refused call, and it turns the model's thinking off.
+`CitationVerifierTests` covers the check's rules: whole figures, what the model adds at the end, and calls
+without a result, some with quotes from the live runs. The existing tests lose their `confidence`.
 
 ### 7. Docs
 - The README's "Diagnosing an incident" section: the `no-fault` answer, the correction, and that
@@ -168,7 +171,7 @@ its last message. The existing tests lose their `confidence`.
   seconds at the 46 tokens a second measured on the 8 GB GPU), on runs that flagged anything, which so
   far is every recorded run.
 - **A long correction could still fill the context,** if many different calls are cited wrongly: each
-  output is up to 6,000 characters. The runs so far had at most 5 pieces of evidence.
+  output is up to 6,000 characters. The runs so far had at most 7 pieces of evidence.
 - **`no-fault` may become the easy answer** on a real fault with weak signals. Phase 2 runs the faulty
   scenarios and the healthy lab side by side, so false alarms and missed faults are both counted.
 - **Old run records have a confidence.** Nothing reads them yet, and JSON reading ignores the extra

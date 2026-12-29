@@ -33,6 +33,11 @@ public sealed class CitationVerifierTests
     [InlineData("5021", "13.5021", false)]
     [InlineData("5", "215", false)]
     [InlineData("9.3", "9.3E-05", false)]
+    [InlineData("5", "-5", false)]
+    [InlineData("5", "[1798569225,\"-5\"]", false)]
+    [InlineData("05", "9.3E-05", false)]
+    [InlineData("-5", "[1798569225,\"-5\"]", true)]
+    [InlineData("29T19:05", "2026-12-29T19:05:36Z", true)]
     [InlineData("0.9", "0.95 0.9", true)]
     [InlineData("200", "200ms", true)]
     [InlineData("5", "[1798569225,\"5\"]", true)]
@@ -51,6 +56,8 @@ public sealed class CitationVerifierTests
     [InlineData("\"data\":[]}", "{\"data\":[],\"hints\":{}}", true)]
     [InlineData("\"data\":[]", "{\"data\":[{\"metric\":{}}]}", false)]
     [InlineData("\"exception_type\":\"\"", "\"exception_type\":\"TimeoutException\"", false)]
+    [InlineData("\"exception_type\":\"\"}", "\"exception_type\":\"TimeoutException\"", false)]
+    [InlineData("\"exception_type\":\"\"}", "{\"exception_type\":\"\",\"count\":1}", true)]
     [InlineData("\"service_name\":\"pay\"}", "\"service_name\":\"payments-api\"", false)]
     [InlineData("\"service_name\":\"payments\"}", "\"service_name\":\"payments-api\"", false)]
     [InlineData("]}]}", "{\"data\":[{\"a\":[1]}]}", false)]
@@ -77,6 +84,8 @@ public sealed class CitationVerifierTests
     {
         Assert.Equal("Q1", Assert.Single(Verify("Q2", "0.00481")).FoundIn);
         Assert.Null(Assert.Single(Verify("Q2", "7.7")).FoundIn);
+        // Only punctuation, which is in almost any output.
+        Assert.Null(Assert.Single(Verify("Q1", "]}", "{\"a\":[1]}")).FoundIn);
     }
 
     private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote, string output = Output)

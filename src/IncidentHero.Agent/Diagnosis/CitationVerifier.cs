@@ -3,9 +3,9 @@ using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-// Checks each piece of evidence against the run: its call must exist and have worked, and every line of its quote must
-// appear in that call's output (whitespace collapsed, case ignored). Lines are checked one by one
-// because a quote may have several separate pieces, one per line.
+// Checks each piece of evidence against the run: its call must exist and have worked, and every line of
+// its quote must appear in that call's output (whitespace collapsed, case ignored). Lines are checked
+// one by one because a quote may have several separate pieces, one per line.
 // This is what makes "no invented evidence" mechanical: a call ID alone would let the model attach any
 // claim to any call.
 public static partial class CitationVerifier
@@ -19,7 +19,7 @@ public static partial class CitationVerifier
             .Where(item => item.reason is not null)
             .Select(item => new InventedEvidence(item.piece.CallId, item.piece.Quote, item.reason!, FoundIn(item.piece.Quote, recorder)))];
 
-    private static string? FoundIn(string quote, RunRecorder recorder) => string.IsNullOrWhiteSpace(quote)
+    private static string? FoundIn(string quote, RunRecorder recorder) => !SaysSomething(quote)
         ? null
         : recorder.Calls.FirstOrDefault(call => call.Outcome == "ok" && QuotesOnly(call.Output, quote))?.Id;
 
@@ -34,12 +34,15 @@ public static partial class CitationVerifier
         {
             return call.Outcome == "limit" ? "the call was refused, so it has no result" : "the call failed, so it has no result";
         }
-        if (!evidence.Quote.Any(char.IsLetterOrDigit))
+        if (!SaysSomething(evidence.Quote))
         {
             return "no quote";
         }
         return QuotesOnly(call.Output, evidence.Quote) ? null : "quote not found in the call's output";
     }
+
+    // Not only punctuation.
+    private static bool SaysSomething(string quote) => quote.Any(char.IsLetterOrDigit);
 
     private static bool QuotesOnly(string output, string quote)
     {
@@ -59,8 +62,9 @@ public static partial class CitationVerifier
         while (AddedAtTheEnd.Contains(line[^1], StringComparison.Ordinal))
         {
             line = line[..^1].TrimEnd();
-            // Going on would take away a value: "data":[] and "type":"" say that there is none.
-            if (line.TrimEnd('"') is "" or [.., '[' or '{' or ':'])
+            // The value itself is gone, or only its opening quote is left: "data":[] and "type":"" say
+            // that there is none.
+            if ((line.EndsWith('"') ? line[..^1] : line) is "" or [.., '[' or '{' or ':'])
             {
                 return false;
             }
@@ -74,10 +78,10 @@ public static partial class CitationVerifier
     }
 
     // A figure at either end of the line must be a whole figure in the output: 0.9 isn't in 0.95, nor
-    // 13 in 13.5021, nor 9.3 in 9.3e-05.
+    // 13 in 13.5021, nor 9.3 in 9.3e-05, nor 5 in -5.
     private static bool Contains(string source, string line, bool wholeWord)
     {
-        var before = IsPartOfFigure(line[0]) ? @"(?<!\d)(?<!\d\.)" : "";
+        var before = IsPartOfFigure(line[0]) ? @"(?<!\d)(?<!\d\.)(?<!(^|\W|\de)-)" : "";
         var after = IsPartOfFigure(line[^1]) ? @"(?!\d|\.\d|e[-+]?\d)" : "";
         var end = wholeWord && char.IsLetterOrDigit(line[^1]) ? @"(?![\w-])" : "";
         return Regex.IsMatch(source, before + Regex.Escape(line) + after + end);
