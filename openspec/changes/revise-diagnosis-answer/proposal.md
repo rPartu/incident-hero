@@ -25,7 +25,7 @@ investigates:
 - **Exact quotes:** the answer request says what an exact quote is (one or more whole lines copied
   from the output, not a sentence about them), and the run gets one chance to correct flagged evidence.
   When the check flags evidence, the answering agent is shown each flagged quote, why it was flagged
-  and the output of the call it cited, and is asked for the answer again. The corrected evidence is
+  and the output of the call it cited, and is asked for the evidence again. Only the evidence may change. The corrected evidence is
   checked the same way, and the run record keeps both checks.
 - **Grading uses the first check.** "No invented evidence" is judged on the evidence as first given. The
   check only asks whether a quote appears in the call's output, not whether it supports the
@@ -58,13 +58,13 @@ None.
 ### Modified Capabilities
 - `incident-agent/diagnosis`: the structured diagnosis loses its confidence and gains the `no-fault`
   category. Flagged evidence gets one correction, the run record keeps the check before and after
-  the repair, and invented evidence is judged on the first.
+  the correction, and invented evidence is judged on the first.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
   `Instructions`, `DiagnosisRunner`), `Runs/RunResult.cs` and how `Program` prints the answer.
 - **Tests:** `tests/IncidentHero.Agent.Tests/DiagnosisRunnerTests.cs`, which scripts the model's
-  answers, gains cases for the repair and for `no-fault`.
+  answers, gains cases for the correction and for `no-fault`.
 - **Docs:** the README's description of the diagnosis, and the confidence in `openspec/config.yaml`'s
   project context.
 - **No new packages**, and no change to the lab, the tools or the scenarios.
