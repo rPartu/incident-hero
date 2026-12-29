@@ -112,19 +112,46 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(("none", Category.NoFault), (result.Diagnosis!.Component, result.Diagnosis.Category));
         Assert.Empty(result.InventedEvidence);
         Assert.Null(result.Correction);
+        Assert.Null(result.ReplacedComponent);
     }
 
-    [Theory]
-    [InlineData("payments-api", "no-fault")]
-    [InlineData("none", "query-performance")]
-    public async Task A_component_that_does_not_fit_its_category_fails_and_keeps_the_raw_answer(string component, string category)
+    [Fact]
+    public async Task A_component_named_with_no_fault_is_saved_as_none_and_kept_in_the_run_record()
     {
-        var answer = Answer(component, category);
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            // The evidence is still checked, and corrected.
+            var (result, recorder, _) = await RunAsync(Answer("settlement-worker", "no-fault", "p95 4.2 s"), Evidence("/entries/{entryId:guid}/settle"));
+
+            var folder = RunWriter.Write(root, Start, Models("first:4b", "second:8b"), Window, result, recorder);
+
+            Assert.Null(result.Failure);
+            Assert.Single(result.InventedEvidence);
+            using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "diagnosis.json")));
+            Assert.Equal("none", saved.RootElement.GetProperty("component").GetString());
+            Assert.Equal("no-fault", saved.RootElement.GetProperty("category").GetString());
+            using var record = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "run.json")));
+            Assert.Equal("settlement-worker", record.RootElement.GetProperty("replacedComponent").GetString());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_fault_without_a_component_fails_and_keeps_the_raw_answer()
+    {
+        var answer = Answer("none", "query-performance");
 
         var (result, _, _) = await RunAsync(answer);
 
         Assert.Null(result.Diagnosis);
-        Assert.Contains($"'{component}'", result.Failure, StringComparison.Ordinal);
+        Assert.Contains("'none'", result.Failure, StringComparison.Ordinal);
         Assert.Equal(answer, result.RawAnswer);
     }
 

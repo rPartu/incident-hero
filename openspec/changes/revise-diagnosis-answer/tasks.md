@@ -11,7 +11,7 @@
   component's description, the check in `DiagnosisRunner` that the two go together, the two additions to
   "How to investigate", and a sentence in the README's "Diagnosing an incident". Verify: tests show that
   `no-fault` with `none` gives a diagnosis, and that `no-fault` with `payments-api`, and
-  `query-performance` with `none`, both fail with the raw answer kept.
+  `query-performance` with `none`, both fail with the raw answer kept (2.6 changes the first of these).
 
 ## 2. Exact quotes
 
@@ -36,6 +36,10 @@
 - [x] 2.5 After the second live run: turn off the model's thinking for the correction (decision 4), and
   ask for short quotes with nothing left out (decision 3). Verify: a test shows that only the
   correction's request turns thinking off, and that it keeps the answerer's model and context length.
+
+- [x] 2.6 After the third live run: save a `no-fault` answer that names a component with `none`, and keep the
+  named one in `run.json` (decision 2). Verify: a test reads both files back, with the evidence still
+  checked and corrected, and a fault category with `none` still fails.
 
 ## 3. Verification
 

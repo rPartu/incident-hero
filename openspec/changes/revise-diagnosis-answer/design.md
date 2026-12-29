@@ -29,10 +29,13 @@ A new value, `Category.NoFault` (`no-fault` in JSON), with one line in the list:
 differs from the baseline in a way that harms requests". The component's description adds `none`, for
 when nothing is at fault.
 
-After the answer is read, `DiagnosisRunner` checks that the two go together: `no-fault` with `none`,
-and every other category with a real component. Any other pairing fails the run like an answer off
-the list, with the answer kept in `raw-answer.txt`. A run that says "payments-api, no-fault" can't be
-graded either way.
+After the answer is read, `DiagnosisRunner` checks that the two go together:
+- **A fault category with `none`** fails the run like an answer off the list, with the answer kept in
+  `raw-answer.txt`. It says that something is wrong but not where, so it can't be graded.
+- **`no-fault` with a component** is saved with `none`, and `run.json` keeps the component the model named
+  as `replacedComponent`. The first design failed this too, until the third live run said that
+  settlement-worker had no issues and named it. This can't make a wrong answer right: on a healthy lab
+  `no-fault` is the answer, and on a faulty one it is wrong whatever the component.
 
 The simpler options don't work as well:
 - **A nullable component and category, or a `faultFound` flag.** The answer would then have two
@@ -132,7 +135,7 @@ the first check, 1 after the correction".
 one test:
 - a clean answer: no correction asked for (the script has no fourth reply, so an extra request would
   fail);
-- a `no-fault` answer with `none`: saved; `none` with a fault category: failed, answer kept;
+- a `no-fault` answer with `none`: saved; with another component: saved with `none`; `none` with a fault category: failed, answer kept;
 - a reworded quote, then a correction with the real lines: diagnosis saved with the corrected
   evidence, `inventedEvidence` has it, `stillInvented` doesn't;
 - an invented figure, then a real line in its place: still in `inventedEvidence`;

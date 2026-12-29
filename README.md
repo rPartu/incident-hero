@@ -263,6 +263,8 @@ calls failed, tokens and duration. Evidence the agent cites that isn't in the
 output of the query it names is listed under `inventedEvidence`, which is what counts when a run is
 graded. The agent then gets one chance to correct its quotes: `diagnosis.json` has the corrected
 evidence, and `correction` in `run.json` has the evidence as first given and what is still not found.
+A `no-fault` answer always has the component `none`: if the model named one, it is in `run.json` as
+`replacedComponent`.
 
 The agent is kept out of the scenario workspace, like the harness: its instructions would tell the
 code under investigation what it looks for.

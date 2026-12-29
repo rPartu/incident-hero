@@ -11,8 +11,12 @@ instructions SHALL say when to give it, and that a single unusual data point is 
 - **THEN** the diagnosis is saved like any other, and graded against an answer key of `none` and `no-fault`
 
 #### Scenario: A fault category without a component
-- **WHEN** the model answers a category other than `no-fault` with the component `none`, or `no-fault` with a component other than `none`
+- **WHEN** the model answers a category other than `no-fault` with the component `none`
 - **THEN** the run is recorded as failed with the model's answer kept, and no diagnosis is saved
+
+#### Scenario: A component named with no fault
+- **WHEN** the model answers `no-fault` with a component other than `none`
+- **THEN** the diagnosis is saved with the component `none`, and the run record keeps the component the model named
 
 ### Requirement: Flagged evidence gets one correction
 When the check flags any evidence, the run SHALL ask the answering agent once for corrected

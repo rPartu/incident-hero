@@ -85,6 +85,10 @@ Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {failed} failed,
 if (result.Diagnosis is { } diagnosis)
 {
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));
+    if (result.ReplacedComponent is { } replaced)
+    {
+        Console.WriteLine($"The model named {replaced} with no-fault, so the component was saved as none.");
+    }
     if (result.InventedEvidence.Count > 0)
     {
         Console.WriteLine($"Invented evidence: {result.InventedEvidence.Count} on the first check, {result.Correction?.StillInvented.Count} after the correction (see run.json).");

@@ -44,6 +44,7 @@ public sealed class DiagnosisRunner(
 
         Diagnosis? diagnosis = null;
         string? failure = null;
+        string? replacedComponent = null;
         try
         {
             diagnosis = answer.Result;
@@ -52,9 +53,17 @@ public sealed class DiagnosisRunner(
                 failure = "The answer had no diagnosis or no evidence.";
                 diagnosis = null;
             }
-            else if (!ComponentFitsCategory(diagnosis))
+            else if (diagnosis.Category == Category.NoFault)
             {
-                failure = $"The answer names the component '{diagnosis.Component}' with the category {diagnosis.Category}: no-fault goes with none, and every other category with a component.";
+                // Nothing is at fault, so a component named here, usually the last one looked at, says
+                // nothing. The run record keeps it.
+                replacedComponent = IsNone(diagnosis.Component) ? null : diagnosis.Component;
+                diagnosis = diagnosis with { Component = Diagnosis.NoComponent };
+            }
+            else if (IsNone(diagnosis.Component))
+            {
+                // It says that something is wrong but not where, so it can't be graded.
+                failure = $"The answer has the category {diagnosis.Category} but names the component '{diagnosis.Component}'.";
                 diagnosis = null;
             }
         }
@@ -79,7 +88,10 @@ public sealed class DiagnosisRunner(
             correction,
             Usage(investigation.Usage),
             Usage(answer.Usage),
-            stopwatch.Elapsed);
+            stopwatch.Elapsed)
+        {
+            ReplacedComponent = replacedComponent,
+        };
     }
 
     // The model server is down, returned an error or took too long.
@@ -114,9 +126,7 @@ public sealed class DiagnosisRunner(
         return (diagnosis, new Correction(diagnosis.Evidence, invented, failure, tokens));
     }
 
-    // Any other pairing, such as payments-api with no-fault, can't be graded.
-    private static bool ComponentFitsCategory(Diagnosis diagnosis) =>
-        string.Equals(diagnosis.Component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase) == (diagnosis.Category == Category.NoFault);
+    private static bool IsNone(string component) => string.Equals(component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase);
 
     private static TokenUsage Usage(UsageDetails? usage) => new(usage?.InputTokenCount, usage?.OutputTokenCount);
 }
