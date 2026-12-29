@@ -159,6 +159,12 @@ public sealed class DiagnosisRunnerTests
         Assert.Contains("- Q1, \"settle ... status 200\": quote not found in the call's output", request, StringComparison.Ordinal);
         Assert.Contains(Assert.Single(recorder.Calls).Output, request, StringComparison.Ordinal);
         Assert.Contains(Diagnosis.Evidence.QuoteRule, request, StringComparison.Ordinal);
+
+        // Only the correction turns the model's thinking off, and it keeps the answerer's other settings.
+        Assert.Equal(ReasoningEffort.None, model.Requests[^1].Options?.Reasoning?.Effort);
+        Assert.All(model.Requests.SkipLast(1), other => Assert.Null(other.Options?.Reasoning));
+        Assert.Equal(ModelSettings(model.Requests[^2].Options), ModelSettings(model.Requests[^1].Options));
+        Assert.Equal(model.Requests[^2].Options?.MaxOutputTokens, model.Requests[^1].Options?.MaxOutputTokens);
     }
 
     [Fact]

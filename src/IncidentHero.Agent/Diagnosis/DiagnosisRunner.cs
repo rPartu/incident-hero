@@ -23,6 +23,10 @@ public sealed class DiagnosisRunner(
     // camelCase names, read case-insensitively, for the schema the model fills in and for reading it.
     private static readonly JsonSerializerOptions AnswerJson = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
 
+    // The correction mostly copies text. A thinking model can spend its whole output limit thinking about
+    // it, and answer nothing. The rest of the answerer's settings still apply.
+    private static readonly ChatClientAgentRunOptions WithoutThinking = new(new ChatOptions { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None } });
+
     // The instructions describe this run (its window and what the lab's telemetry holds), so they are
     // sent as the conversation's system message rather than built into the agents.
     public async Task<RunResult> RunAsync(string instructions, CancellationToken ct)
@@ -91,7 +95,7 @@ public sealed class DiagnosisRunner(
         string failure;
         try
         {
-            var reply = await answerer.RunAsync<EvidenceCorrection>([request], serializerOptions: AnswerJson, cancellationToken: ct);
+            var reply = await answerer.RunAsync<EvidenceCorrection>([request], serializerOptions: AnswerJson, options: WithoutThinking, cancellationToken: ct);
             tokens = Usage(reply.Usage);
             if (reply.Result?.Evidence is { Count: > 0 } evidence)
             {

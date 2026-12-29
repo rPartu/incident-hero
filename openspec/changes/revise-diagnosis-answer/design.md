@@ -54,9 +54,14 @@ asks for at least one piece (`minItems`), and the instructions say what shows a 
 
 ### 3. What an exact quote is, said where the model reads it
 Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters
-(captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one unbroken
-piece of the output, character for character, at most 200 characters; don't reword it, don't round or shorten a number, and
-don't join separate pieces, but put each on its own line.
+(captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one short
+unbroken piece of the output, character for character, only the part that shows the point and never more
+than 200 characters; don't reword it, don't leave anything out of the middle, don't round or shorten a
+number, and don't join separate pieces, but put each on its own line.
+
+The first wording only said "at most 200 characters". In the second live run the model took whole
+results and shortened them to fit, so the rule now asks for the short part and shows one. The example's
+number (`"totalLinesScanned":1234`) is made up, so a model that copies the example is flagged.
 
 `CitationVerifier` checks that, and gets stricter in one way: a line that starts or ends with a figure
 must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`, and
@@ -84,6 +89,12 @@ investigation used over 200,000 tokens in across its turns, so its last turns pr
 25,000. Adding the outputs a second time could pass the 32,768 limit, and Ollama then drops the oldest
 messages without saying so. Alone, the correction is a few thousand tokens, and the text to copy
 is right in front of the model.
+
+**The model doesn't think before this answer.** Its thinking counts towards the 4,096-token output
+limit, and in the second live run the correction used all of it and had no text. The request sets
+`ReasoningEffort.None`, which reaches Ollama as `"think": false`; the context length and the output
+limit are still sent (checked on the request itself). Raising the limit instead would cost more time,
+with no promise that the thinking ends. The investigation and the first answer still think.
 
 The reply is read as a new record, `EvidenceCorrection(IReadOnlyList<Evidence> Evidence)`. Since the
 schema the model fills in only has evidence, the component, the category and the mechanism can't

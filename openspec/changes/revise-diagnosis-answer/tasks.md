@@ -33,6 +33,9 @@
   fields, and finds no `correction` when nothing was flagged.
 - [x] 2.4 Make a quoted figure match only a whole figure (decision 3). Verify: tests with parts of
   numbers (`0.9` in `0.95`, `13` in `13.5021`, `9.3` in `9.3E-05`) are flagged, and whole ones pass.
+- [x] 2.5 After the second live run: turn off the model's thinking for the correction (decision 4), and
+  ask for short quotes with nothing left out (decision 3). Verify: a test shows that only the
+  correction's request turns thinking off, and that it keeps the answerer's model and context length.
 
 ## 3. Verification
 

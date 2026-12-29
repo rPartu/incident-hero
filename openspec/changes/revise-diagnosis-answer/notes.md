@@ -55,3 +55,7 @@ in and 991 out. `diagnosis.json` has no confidence, and `run.json` has the first
 - **"All services reported healthy" isn't what Q14 and Q15 show:** they cover only the telemetry collector and
   RabbitMQ, not the three services.
 - **The 5 failures:** 2 gave the log tool `startTime` and `endTime`, and 3 were counts without a range.
+
+After it, the correction runs without the model's thinking, and the quote rule asks for a short piece with
+nothing left out. All 108 tests pass with both. The first try of the agent's 5 lab tests failed while
+their test lab was starting, with a broken connection; they passed when run again on the same build.
