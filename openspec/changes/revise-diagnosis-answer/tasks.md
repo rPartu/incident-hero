@@ -15,22 +15,21 @@
 
 ## 2. Exact quotes
 
-- [ ] 2.1 Say what an exact quote is in the `Quote` description, the instructions' "Evidence" section and
-  the answer request (decision 3), naming the three mistakes the runs made. Verify: the agent's tests
-  pass, and the three texts agree with each other and with `CitationVerifier`: a quote that follows them
-  passes the check.
-- [ ] 2.2 Add the correction to `DiagnosisRunner` (decision 4): `EvidenceCorrection`,
+- [x] 2.1 Say what an exact quote is in the `Quote` description, the instructions' "Evidence" section and
+  the answer request (decision 3). Verify: the agent's tests pass, and they all use one text for the rule, which says what `CitationVerifier` checks.
+- [x] 2.2 Add the correction to `DiagnosisRunner` (decision 4): `EvidenceCorrection`,
   `Instructions.Correction`, and `CitationVerifier` taking a list of evidence. `RunResult` keeps the first
   check in `InventedEvidence` and gains the correction. Verify, with scripted answers:
   - a clean answer asks for no correction;
   - a reworded quote is corrected, and the diagnosis keeps its component, category and mechanism;
   - an invented figure swapped for a real line is still in `InventedEvidence`;
-  - a correction that isn't JSON, or has no evidence, leaves the first answer in place with the reason;
-  - the request holds the flagged quote, the reason and the cited output once per call, or the calls that
-    exist when the cited one doesn't.
-- [ ] 2.3 Write the correction to `run.json` and print both counts (decision 5). Update the README on the
+  - a correction that isn't JSON, has no evidence, or fails with the model server, leaves
+    the first answer in place with the reason;
+  - the request holds the flagged quote, the reason and the cited output once per call, and the
+    right call when only the ID was wrong.
+- [x] 2.3 Write the correction to `run.json` and print both counts (decision 5). Update the README on the
   correction and on `inventedEvidence` being the first check, and `openspec/config.yaml` on grading by it.
-  Verify: a test reads a saved run back and finds `inventedEvidence` and `correction` with its four
+  Verify: a test reads a saved run back and finds `inventedEvidence` and `correction` with its
   fields, and finds no `correction` when nothing was flagged.
 
 ## 3. Verification

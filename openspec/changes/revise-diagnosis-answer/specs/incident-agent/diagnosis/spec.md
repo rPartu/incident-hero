@@ -22,7 +22,7 @@ record SHALL keep both checks. For grading, evidence SHALL count as invented whe
 flagged it, because the check can't tell whether a quote supports its observation.
 
 #### Scenario: A reworded quote
-- **WHEN** a quote joins a table's header to its values, so its text isn't in the cited call's output, and the correction quotes the lines as they appear
+- **WHEN** a quote joins two separate pieces of the output with "...", so its text isn't in the cited call's output, and the correction quotes them as they appear
 - **THEN** the saved diagnosis has the corrected evidence, and the run record shows the quote flagged by the first check and not by the second
 
 #### Scenario: Invented evidence stays invented
@@ -33,8 +33,12 @@ flagged it, because the check can't tell whether a quote supports its observatio
 - **WHEN** the correction names a different component, category or mechanism
 - **THEN** the saved diagnosis keeps those of the first answer, with the corrected evidence
 
-#### Scenario: A correction that can't be read
-- **WHEN** the correction can't be read as evidence
+#### Scenario: A quote cited to the wrong call
+- **WHEN** a flagged quote is in the output of another call of the run
+- **THEN** the run record and the request for a correction name that call
+
+#### Scenario: A correction that can't be used
+- **WHEN** the correction can't be read as evidence, has none, or the model server fails while giving it
 - **THEN** the first answer's diagnosis is saved, with its evidence and the first check, and the run record says why the correction was not used
 
 ## MODIFIED Requirements
@@ -56,7 +60,7 @@ as JSON.
 
 ### Requirement: Evidence cites a query and quotes its result
 Each piece of evidence SHALL cite the ID of the tool call it comes from and quote, exactly, one or
-more whole lines of that call's output. After the answer, each citation SHALL be checked: evidence
+more unbroken pieces of that call's output, each on its own line. After the answer, each citation SHALL be checked: evidence
 whose call doesn't exist, or whose quote has a line that doesn't appear in that call's output, SHALL
 be flagged as invented.
 
@@ -67,3 +71,20 @@ be flagged as invented.
 #### Scenario: Invented evidence
 - **WHEN** a piece of evidence cites a call that doesn't exist, or quotes a figure that isn't in the cited call's output
 - **THEN** the run record lists it as invented, and the diagnosis is still saved
+
+### Requirement: Each run leaves a record
+Each run SHALL save, next to its diagnosis and outside the workspace, a record of the models, the
+window, every tool call with its query and output, which calls were rejected queries, the tokens
+used and the duration.
+
+#### Scenario: Reading a run back
+- **WHEN** a diagnosis has finished
+- **THEN** its run record holds every tool call in order with its query and full output, the model names, the token counts and how long the run took
+
+#### Scenario: A run that is stopped or fails
+- **WHEN** a run is stopped, or the model server fails before the model has answered
+- **THEN** its run record is still saved, with the reason and every tool call made until then, and there is no diagnosis
+
+#### Scenario: Counting rejected queries
+- **WHEN** some of a run's queries were rejected by a backend
+- **THEN** the run record counts them, per tool, and marks each one

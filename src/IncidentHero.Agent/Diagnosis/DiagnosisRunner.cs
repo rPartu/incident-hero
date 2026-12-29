@@ -5,13 +5,15 @@ using IncidentHero.Agent.Runs;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using OllamaSharp.Models.Exceptions;
 
 namespace IncidentHero.Agent.Diagnosis;
 
-// One diagnosis, in two calls to the model:
+// One diagnosis, in two calls to the model, or three:
 //   1. the investigation: the investigator agent, with the query tools, until it answers without a
 //      tool call;
-//   2. the structured answer: the answerer agent, with no tools, given everything the first call saw.
+//   2. the structured answer: the answerer agent, with no tools, given everything the first call saw;
+//   3. one correction, by the answerer, only if some of the evidence was flagged.
 // The agents themselves are built in Agents/; this class only runs them and reads the answer.
 public sealed class DiagnosisRunner(
     [FromKeyedServices(InvestigatorAgent.Name)] AIAgent investigator,
@@ -57,15 +59,55 @@ public sealed class DiagnosisRunner(
             failure = $"The answer couldn't be read as a diagnosis: {ex.Message}";
         }
 
+        IReadOnlyList<InventedEvidence> invented = diagnosis is null ? [] : CitationVerifier.Find(diagnosis.Evidence, recorder);
+        Correction? correction = null;
+        if (diagnosis is not null && invented.Count > 0)
+        {
+            (diagnosis, correction) = await CorrectAsync(diagnosis, invented, ct);
+        }
+
         return new RunResult(
             diagnosis,
             failure,
             diagnosis is null ? answer.Text : null,
             investigation.Text,
-            diagnosis is null ? [] : CitationVerifier.Find(diagnosis, recorder),
+            invented,
+            correction,
             Usage(investigation.Usage),
             Usage(answer.Usage),
             stopwatch.Elapsed);
+    }
+
+    // The model server is down, returned an error or took too long.
+    public static bool IsModelServerFailure(Exception ex) =>
+        ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException;
+
+    // The diagnosis with its evidence corrected, or as it was if the correction can't be used: a run that
+    // already has an answer isn't lost because of this extra call.
+    private async Task<(Diagnosis Diagnosis, Correction Correction)> CorrectAsync(Diagnosis diagnosis, IReadOnlyList<InventedEvidence> invented, CancellationToken ct)
+    {
+        var request = new ChatMessage(ChatRole.User, Instructions.Correction(diagnosis.Evidence, invented, recorder));
+        var tokens = new TokenUsage(null, null);
+        string failure;
+        try
+        {
+            var reply = await answerer.RunAsync<EvidenceCorrection>([request], serializerOptions: AnswerJson, cancellationToken: ct);
+            tokens = Usage(reply.Usage);
+            if (reply.Result?.Evidence is { Count: > 0 } evidence)
+            {
+                return (diagnosis with { Evidence = evidence }, new Correction(diagnosis.Evidence, CitationVerifier.Find(evidence, recorder), null, tokens));
+            }
+            failure = "The correction had no evidence.";
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            failure = $"The correction couldn't be read as evidence: {ex.Message}";
+        }
+        catch (Exception ex) when (IsModelServerFailure(ex))
+        {
+            failure = $"The model server failed: {ex.Message}";
+        }
+        return (diagnosis, new Correction(diagnosis.Evidence, invented, failure, tokens));
     }
 
     // Any other pairing, such as payments-api with no-fault, can't be graded.

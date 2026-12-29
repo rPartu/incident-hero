@@ -8,6 +8,9 @@ public sealed class ScriptedChatClient(params ChatResponse[] script) : IChatClie
 {
     private int _next;
 
+    // Thrown when the script has run out, as when Ollama fails late in a run.
+    public Exception? FailureAtTheEnd { get; init; }
+
     public List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Requests { get; } = [];
 
     public static ChatResponse ToolCall(string tool, Dictionary<string, object?> arguments) =>
@@ -22,7 +25,7 @@ public sealed class ScriptedChatClient(params ChatResponse[] script) : IChatClie
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         Requests.Add(([.. messages], options));
-        return Task.FromResult(script[_next++]);
+        return _next == script.Length && FailureAtTheEnd is not null ? throw FailureAtTheEnd : Task.FromResult(script[_next++]);
     }
 
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>

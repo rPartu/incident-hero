@@ -52,38 +52,42 @@ An answer with an empty evidence list fails too. Without that, a `no-fault` with
 would pass as having no invented evidence.
 
 ### 3. What an exact quote is, said where the model reads it
-Three places say how to quote, and all three change:
-- The `Quote` property's description, which the model sees in the schema: "One or more whole lines
-  copied from that call's output, character for character. Several lines go on separate lines."
-- The instructions' "Evidence" section, with the two mistakes the runs made: don't join a table's
-  header to its values (quote the header line and the value line), don't turn two lines into one
-  sentence, and don't join fragments with "..." (quote each whole line). Quote from the call whose result shows the text, by the ID at the start of that result.
-- The answer request, which no longer asks for a confidence.
+Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters
+(captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one unbroken
+piece of the output, character for character, at most 200 characters; don't reword it, and don't join
+separate pieces, but put each on its own line. That is what `CitationVerifier` already checks.
+
+The rule is one constant, `Evidence.QuoteRule`, used in the four places the model is told how to
+quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
+"Evidence" section, the answer request and the correction.
 
 ### 4. One correction, for the evidence only
-When the first check flags anything, `DiagnosisRunner` asks the answering agent once more. It continues
-the same conversation (the first answer stays in it) with a message built by `Instructions.Correction`:
-- each flagged piece of evidence: its call ID, its quote and the reason;
-- the full output of each call cited by a flagged quote, once per call, so the model has the text in
-  front of it rather than 10,000 tokens back;
-- for a call that doesn't exist, the IDs of the calls that do, with their tool;
-- the request: give the whole evidence list again, quoting each line exactly, and drop any piece of
-  evidence whose text isn't in any call's output.
+When the first check flags anything, `DiagnosisRunner` asks the answering agent once more, with one
+message built by `Instructions.Correction`:
+- the evidence it gave;
+- each flagged piece: its call ID, its quote and the reason. If another call's output has the quote,
+  the check says which (`InventedEvidence.FoundIn`): two of the recorded runs only cited the wrong call;
+- the full output of each call involved, once per call;
+- the request: give the whole evidence list again, keep what was right, correct the rest from the
+  outputs, and leave out a piece the outputs don't show.
+
+**The message stands on its own; the conversation isn't sent again.** With the MCP tools an
+investigation used over 200,000 tokens in across its turns, so its last turns probably came close to
+25,000. Adding the outputs a second time could pass the 32,768 limit, and Ollama then drops the oldest
+messages without saying so. Alone, the correction is a few thousand tokens, and the text to copy
+is right in front of the model.
 
 The reply is read as a new record, `EvidenceCorrection(IReadOnlyList<Evidence> Evidence)`. Since the
 schema the model fills in only has evidence, the component, the category and the mechanism can't
 change: the saved diagnosis is the first answer with its `Evidence` replaced (a `with` expression).
-The corrected list is checked by the same `CitationVerifier`, which now takes a list of evidence
-instead of a diagnosis.
+`CitationVerifier` checks the corrected list the same way.
 
 A correction that can't be read, or has no evidence, is not used: the first answer is saved as it
-was, and the record says why.
+was, and the record says why. The same goes when the model server fails during it: the run already has
+an answer, and grading uses its first check anyway. Ctrl+C still stops the run without a diagnosis.
 
 Why the whole list and not just the flagged pieces: merging replacements back by position breaks as
 soon as the model drops or adds one, and the second check covers every piece anyway.
-
-Why a cap on the outputs isn't needed: each output is at most about 6,100 characters (the tool's cap),
-so even five flagged calls add about 8,000 tokens to an answer of about 14,000, inside 32,768.
 
 ### 5. Grading uses the first check
 `RunResult.InventedEvidence` stays the first check's result, and `run.json` keeps it under
@@ -93,13 +97,14 @@ so even five flagged calls add about 8,000 tokens to an answer of about 14,000, 
 "correction": {
   "firstEvidence": [ ... ],
   "stillInvented": [ ... ],
-  "failure": null,
-  "tokens": { "input": 15210, "output": 640 }
+  "failure": "only there when the correction wasn't used",
+  "tokens": { "input": 4200, "output": 640 }
 }
 ```
 
 `firstEvidence` is what the first check judged, since `diagnosis.json` now holds the corrected
-list. A piece flagged first and not after was reworded; one flagged both times was not fixed. There
+list. Comparing the two shows what happened to a flagged piece: its quote fixed, swapped for another
+line, or the piece left out. The counts alone don't tell these apart. There
 is no `correction` when nothing was flagged. The console prints both counts: "Invented evidence: 3 on
 the first check, 1 after the correction".
 
@@ -127,9 +132,11 @@ its last message. The existing tests lose their `confidence`.
 - **The correction can turn an invented claim into a cited one.** The check only asks whether a quote
   appears in the output. That's why grading uses the first check (decision 5); the claim itself is
   left to Phase 2's judge.
-- **A correction costs one more model call:** about 15,000 tokens in and a few hundred out (tens of
+- **A correction costs one more model call:** a few thousand tokens in and a few hundred out (tens of
   seconds at the 46 tokens a second measured on the 8 GB GPU), on runs that flagged anything, which so
   far is every recorded run.
+- **A long correction could still fill the context,** if many different calls are cited wrongly: each
+  output is up to 6,000 characters. The runs so far had at most 5 pieces of evidence.
 - **`no-fault` may become the easy answer** on a real fault with weak signals. Phase 2 runs the faulty
   scenarios and the healthy lab side by side, so false alarms and missed faults are both counted.
 - **Old run records have a confidence.** Nothing reads them yet, and JSON reading ignores the extra
@@ -145,8 +152,8 @@ its last message. The existing tests lose their `confidence`.
   reads at the point it fills in the field. The correction asks for a second type,
   `EvidenceCorrection`, so its schema has no component or category to write.
 - **Conversation state.** The answering agent is a `ChatClientAgent` with no stored thread: each
-  `RunAsync` sends the messages it's given, and the model sees nothing else. The correction works by
-  sending the first request's messages again, plus the first answer and the correction message.
+  `RunAsync` sends the messages it's given, and the model sees nothing else. That is why the answer has
+  to be sent the whole investigation, and why the correction can leave it out.
 - **Reading JSON.** `JsonSerializerDefaults.Web` reads property names case-insensitively and skips
   properties the type doesn't have, so a model that still writes a confidence doesn't fail the run.
   An enum value off the list does, because `JsonStringEnumConverter` throws.

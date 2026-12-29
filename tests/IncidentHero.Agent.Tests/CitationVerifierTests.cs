@@ -26,11 +26,17 @@ public sealed class CitationVerifierTests
     public void Evidence_is_flagged_with_its_reason(string callId, string quote, string reason) =>
         Assert.Equal(reason, Assert.Single(Verify(callId, quote)).Reason);
 
+    [Fact]
+    public void A_quote_cited_to_the_wrong_call_names_the_call_that_has_it()
+    {
+        Assert.Equal("Q1", Assert.Single(Verify("Q2", "0.00481")).FoundIn);
+        Assert.Null(Assert.Single(Verify("Q2", "7.7")).FoundIn);
+    }
+
     private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote)
     {
         var recorder = new RunRecorder();
         recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", Output, 5));
-        var diagnosis = new Diagnosis.Diagnosis("ledger-api", Category.QueryPerformance, "x", [new Evidence(callId, quote, "x")]);
-        return CitationVerifier.Find(diagnosis, recorder);
+        return CitationVerifier.Find([new Evidence(callId, quote, "x")], recorder);
     }
 }

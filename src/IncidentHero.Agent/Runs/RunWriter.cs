@@ -46,6 +46,7 @@ public static class RunWriter
             failedCalls = calls.Where(call => call.Outcome == "error").GroupBy(call => call.Tool).ToDictionary(group => group.Key, group => group.Count()),
             largestOutputCharacters = calls.Count > 0 ? calls.Max(call => call.Output.Length) : 0,
             inventedEvidence = result.InventedEvidence,
+            correction = result.Correction,
             findings = result.Findings,
             calls,
         };

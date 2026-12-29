@@ -22,16 +22,16 @@ investigates:
   such as an error rate of 0 or latency that matches the baseline. The instructions say to give it
   when nothing changed between the baseline and the window, and that a single unusual point is not an
   incident.
-- **Exact quotes:** the answer request says what an exact quote is (one or more whole lines copied
-  from the output, not a sentence about them), and the run gets one chance to correct flagged evidence.
+- **Exact quotes:** the answer request says what an exact quote is (an unbroken piece of the
+  output, copied character for character, not a sentence about it), and the run gets one chance to correct flagged evidence.
   When the check flags evidence, the answering agent is shown each flagged quote, why it was flagged
   and the output of the call it cited, and is asked for the evidence again. Only the evidence may change. The corrected evidence is
   checked the same way, and the run record keeps both checks.
 - **Grading uses the first check.** "No invented evidence" is judged on the evidence as first given. The
   check only asks whether a quote appears in the call's output, not whether it supports the
   observation, so a correction could swap a quote that rightly failed for any real line. The correction gives
-  readable evidence, and tells reworded quotes (fixed by the correction) from invented ones (not fixed by it),
-  without lifting the score. Checking that a quote supports its observation is for Phase 2's judge.
+  readable evidence, and the record shows what became of each flagged quote, without lifting the score.
+  Checking that a quote supports its observation is for Phase 2's judge.
 
 ## Out of scope
 - **The eval runner,** and measuring agreement across runs: that is Phase 2.

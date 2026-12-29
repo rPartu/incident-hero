@@ -1,4 +1,6 @@
+using System.Text.Json;
 using IncidentHero.Agent.Incident;
+using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Diagnosis;
 
@@ -64,10 +66,40 @@ public static class Instructions
 
         ## Evidence
         Every query result starts with its call ID (Q1, Q2, ...). Each piece of evidence must cite the call
-        it comes from and quote text or a number exactly as it appears in that call's output.
+        it comes from, by the ID at the start of that result, and quote that result. {{Evidence.QuoteRule}}
         """;
 
     public const string Task = "Investigate the incident in the window above with the query tools. When you have found the component and the category, or that nothing is wrong, summarise your findings and the evidence for them, citing call IDs.";
 
-    public const string AnswerRequest = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence (each citing a call ID and quoting its output exactly). If nothing is wrong, the component is none and the category is no-fault, with the evidence that shows it.";
+    public const string AnswerRequest = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence, each piece citing a call ID and quoting its output. If nothing is wrong, the component is none and the category is no-fault, with the evidence that shows it. For each quote: " + Evidence.QuoteRule;
+
+    // Asks for the evidence again after some was flagged. It stands on its own, with only the outputs
+    // the flagged evidence cites: the investigation can nearly fill the model's context by itself.
+    public static string Correction(IReadOnlyList<Evidence> evidence, IReadOnlyList<InventedEvidence> flagged, RunRecorder recorder)
+    {
+        var outputs = flagged
+            .Select(item => item.FoundIn ?? item.CallId.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(recorder.OutputOf)
+            .OfType<string>();
+
+        return $"""
+            You investigated a payments system with telemetry queries and gave the evidence below. Some of its
+            quotes are not in the output of the query they cite.
+
+            ## Your evidence
+            {JsonSerializer.Serialize(evidence, RunWriter.Json)}
+
+            ## What is wrong
+            {string.Join("\n", flagged.Select(item => $"- {item.CallId}, \"{item.Quote}\": {item.Reason}{(item.FoundIn is null ? "" : $"; it is in {item.FoundIn}'s output, so cite that call")}"))}
+
+            ## The outputs
+            {string.Join("\n\n", outputs)}
+
+            ## What to do
+            Give the whole list of evidence again. Keep the pieces that nothing is wrong with as they are.
+            Correct the others from the outputs above. {Evidence.QuoteRule}
+            Leave out a piece if the outputs don't show what it says.
+            """;
+    }
 }

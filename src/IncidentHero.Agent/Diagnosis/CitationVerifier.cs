@@ -5,16 +5,20 @@ namespace IncidentHero.Agent.Diagnosis;
 
 // Checks each piece of evidence against the run: its call must exist, and every line of its quote must
 // appear in that call's output (whitespace collapsed, case ignored). Lines are checked one by one
-// because models skip lines when they quote a table: that shortens the evidence, it doesn't invent any.
+// because a quote may have several separate pieces, one per line.
 // This is what makes "no invented evidence" mechanical: a call ID alone would let the model attach any
 // claim to any call.
 public static partial class CitationVerifier
 {
-    public static IReadOnlyList<InventedEvidence> Find(Diagnosis diagnosis, RunRecorder recorder) =>
-        [.. diagnosis.Evidence
-            .Select(evidence => (evidence, reason: Reason(evidence, recorder)))
+    public static IReadOnlyList<InventedEvidence> Find(IReadOnlyList<Evidence> evidence, RunRecorder recorder) =>
+        [.. evidence
+            .Select(piece => (piece, reason: Reason(piece, recorder)))
             .Where(item => item.reason is not null)
-            .Select(item => new InventedEvidence(item.evidence.CallId, item.evidence.Quote, item.reason!))];
+            .Select(item => new InventedEvidence(item.piece.CallId, item.piece.Quote, item.reason!, FoundIn(item.piece.Quote, recorder)))];
+
+    private static string? FoundIn(string quote, RunRecorder recorder) => string.IsNullOrWhiteSpace(quote)
+        ? null
+        : recorder.Calls.FirstOrDefault(call => QuotesOnly(call.Output, quote))?.Id;
 
     private static string? Reason(Evidence evidence, RunRecorder recorder)
     {

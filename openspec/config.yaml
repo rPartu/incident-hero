@@ -43,7 +43,8 @@ context: |
     agent writes its own queries. Live verification only for correct diagnoses.
   - Diagnosis is structured: component + category (from ~12 categories) + mechanism + evidence, or
     no-fault with the component none for a healthy lab. Correct = exact component AND exact category
-    AND no invented evidence. How sure the agent is = how often repeated runs agree.
+    AND no invented evidence (on the first check, before the one correction a run gets). How sure
+    the agent is = how often repeated runs agree.
     Mechanism is scored separately by an LLM judge and never counts toward the headline.
   - Every case runs at least 3 times; report rates, not single runs.
   - PR gates: build with TreatWarningsAsErrors and analysers, dotnet format --verify-no-changes,

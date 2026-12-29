@@ -17,12 +17,20 @@ public sealed class DiagnosisRunnerTests
     private static readonly DateTimeOffset Start = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly IncidentWindow Window = new(Start, Start.AddMinutes(10));
 
-    private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer)
+    private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer, string? correction = null, Exception? failure = null)
     {
-        var model = new ScriptedChatClient(
+        List<ChatResponse> script =
+        [
             ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
-            ScriptedChatClient.Text(answer));
+            ScriptedChatClient.Text(answer),
+        ];
+        if (correction is not null)
+        {
+            script.Add(ScriptedChatClient.Text(correction));
+        }
+        // A request past the end of the script fails the test, unless a failure is part of it.
+        var model = new ScriptedChatClient([.. script]) { FailureAtTheEnd = failure };
         var queryPrometheus = AIFunctionFactory.Create((string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""", "query_prometheus");
         var services = new ServiceCollection()
             .Configure<AgentOptions>(options =>
@@ -54,7 +62,7 @@ public sealed class DiagnosisRunnerTests
                 { "callId": "Q7", "quote": "anything", "observation": "No such call." }
               ]
             }
-            """);
+            """, correction: Evidence("/entries/{entryId:guid}/settle"));
 
         Assert.Null(result.Failure);
         Assert.Equal(Category.QueryPerformance, result.Diagnosis!.Category);
@@ -75,7 +83,7 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
 
         // The answer is asked for without tools, with everything the investigation saw.
-        var (messages, options) = model.Requests[^1];
+        var (messages, options) = model.Requests[2];
         Assert.Null(options?.Tools);
         Assert.Equal(("second:8b", 2000), ModelSettings(options));
         Assert.Equal(ChatRole.System, messages[0].Role);
@@ -103,6 +111,7 @@ public sealed class DiagnosisRunnerTests
         Assert.Null(result.Failure);
         Assert.Equal(("none", Category.NoFault), (result.Diagnosis!.Component, result.Diagnosis.Category));
         Assert.Empty(result.InventedEvidence);
+        Assert.Null(result.Correction);
     }
 
     [Theory]
@@ -126,6 +135,106 @@ public sealed class DiagnosisRunnerTests
 
         Assert.Null(result.Diagnosis);
         Assert.Equal("The answer had no diagnosis or no evidence.", result.Failure);
+    }
+
+    [Fact]
+    public async Task A_reworded_quote_is_corrected_and_only_the_evidence_changes()
+    {
+        var answer = Answer("ledger-api", "query-performance", "settle ... status 200");
+        // The correction also tries to change the diagnosis.
+        var correction = """{ "component": "payments-api", "category": "no-fault", "evidence": [{ "callId": "Q1", "quote": "\"status\":\"200\"", "observation": "It answers 200." }] }""";
+
+        var (result, recorder, model) = await RunAsync(answer, correction);
+
+        Assert.Equal(("ledger-api", Category.QueryPerformance, "x"), (result.Diagnosis!.Component, result.Diagnosis.Category, result.Diagnosis.Mechanism));
+        Assert.Equal("\"status\":\"200\"", Assert.Single(result.Diagnosis.Evidence).Quote);
+        Assert.Equal("settle ... status 200", Assert.Single(result.InventedEvidence).Quote);
+        Assert.Equal("settle ... status 200", Assert.Single(result.Correction!.FirstEvidence).Quote);
+        Assert.Empty(result.Correction.StillInvented);
+        Assert.Null(result.Correction.Failure);
+        Assert.Equal(200, result.Correction.Tokens.Input);
+
+        // The request stands on its own: what was flagged, why, and the output it cites.
+        var request = Assert.Single(model.Requests[^1].Messages).Text;
+        Assert.Contains("- Q1, \"settle ... status 200\": quote not found in the call's output", request, StringComparison.Ordinal);
+        Assert.Contains(Assert.Single(recorder.Calls).Output, request, StringComparison.Ordinal);
+        Assert.Contains(Diagnosis.Evidence.QuoteRule, request, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_correction_shows_each_output_once_and_names_the_right_call()
+    {
+        const string answer = """
+            {
+              "component": "ledger-api", "category": "query-performance", "mechanism": "x",
+              "evidence": [
+                { "callId": "Q1", "quote": "p95 4.2 s", "observation": "Made up." },
+                { "callId": "Q9", "quote": "/entries/{entryId:guid}/settle", "observation": "Wrong call." }
+              ]
+            }
+            """;
+
+        var (_, recorder, model) = await RunAsync(answer, Evidence("/entries/{entryId:guid}/settle"));
+
+        var request = model.Requests[^1].Messages[0].Text;
+        Assert.Contains("no such call in this run; it is in Q1's output, so cite that call", request, StringComparison.Ordinal);
+        Assert.Equal(2, request.Split(recorder.Calls[0].Output).Length);
+    }
+
+    [Fact]
+    public async Task A_quote_still_invented_after_the_correction_is_recorded_both_times()
+    {
+        var (result, _, _) = await RunAsync(Answer("ledger-api", "query-performance", "p95 4.2 s"), Evidence("p95 5 s"));
+
+        Assert.Equal("p95 4.2 s", Assert.Single(result.InventedEvidence).Quote);
+        Assert.Equal("p95 5 s", Assert.Single(result.Correction!.StillInvented).Quote);
+    }
+
+    [Theory]
+    [InlineData("not json", "The correction couldn't be read as evidence")]
+    [InlineData("""{ "evidence": [] }""", "The correction had no evidence.")]
+    [InlineData(null, "The model server failed: Ollama is gone")]
+    public async Task A_correction_that_cannot_be_used_leaves_the_first_answer(string? correction, string reason)
+    {
+        var failure = correction is null ? new HttpRequestException("Ollama is gone") : null;
+
+        var (result, _, _) = await RunAsync(Answer("ledger-api", "query-performance", "p95 4.2 s"), correction, failure);
+
+        Assert.Null(result.Failure);
+        Assert.Equal("p95 4.2 s", Assert.Single(result.Diagnosis!.Evidence).Quote);
+        Assert.StartsWith(reason, result.Correction!.Failure, StringComparison.Ordinal);
+        Assert.Equal(result.InventedEvidence, result.Correction.StillInvented);
+    }
+
+    [Theory]
+    [InlineData("/entries/{entryId:guid}/settle", false)]
+    [InlineData("p95 4.2 s", true)]
+    public async Task The_run_record_has_the_first_check_and_a_correction_only_if_one_was_asked_for(string quote, bool corrected)
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            var (result, recorder, _) = await RunAsync(Answer("ledger-api", "query-performance", quote), corrected ? Evidence("/entries/{entryId:guid}/settle") : null);
+
+            var folder = RunWriter.Write(root, Start, Models("first:4b", "second:8b"), Window, result, recorder);
+
+            using var record = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "run.json")));
+            Assert.Equal(corrected ? 1 : 0, record.RootElement.GetProperty("inventedEvidence").GetArrayLength());
+            Assert.Equal(corrected, record.RootElement.TryGetProperty("correction", out var correction));
+            if (corrected)
+            {
+                Assert.Equal(quote, correction.GetProperty("firstEvidence")[0].GetProperty("quote").GetString());
+                Assert.Equal(0, correction.GetProperty("stillInvented").GetArrayLength());
+                Assert.Equal(200, correction.GetProperty("tokens").GetProperty("input").GetInt64());
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -161,7 +270,7 @@ public sealed class DiagnosisRunnerTests
         {
             var recorder = new RunRecorder();
             recorder.Add(new ToolCall("Q1", "query_logs", JsonSerializer.SerializeToElement(new { logql = "{x=\"1\"" }), "error", "Q1 logs ...", 12));
-            var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
+            var failed = new RunResult(null, "The answer couldn't be read as a diagnosis.", "not json", "findings", [], null, new(1, 2), new(3, 4), TimeSpan.FromSeconds(5));
 
             var folder = RunWriter.Write(root, Start, Models("qwen3.5:4b", "qwen3:8b"), Window, failed, recorder);
 
@@ -182,13 +291,15 @@ public sealed class DiagnosisRunnerTests
         }
     }
 
-    // An answer whose one quote is in the scripted query's output.
-    private static string Answer(string component, string category) => $$"""
+    private static string Evidence(string quote) => $$"""{ "evidence": [{ "callId": "Q1", "quote": "{{quote}}", "observation": "x" }] }""";
+
+    // An answer with one quote, which by default is in the scripted query's output.
+    private static string Answer(string component, string category, string quote = "/entries/{entryId:guid}/settle") => $$"""
         {
           "component": "{{component}}",
           "category": "{{category}}",
           "mechanism": "x",
-          "evidence": [{ "callId": "Q1", "quote": "/entries/{entryId:guid}/settle", "observation": "The settle route is listed." }]
+          "evidence": [{ "callId": "Q1", "quote": "{{quote}}", "observation": "The settle route is listed." }]
         }
         """;
 

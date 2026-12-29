@@ -17,7 +17,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol;
-using OllamaSharp.Models.Exceptions;
 
 var startedAt = DateTimeOffset.UtcNow;
 var window = IncidentWindowParser.Parse(args, startedAt, out var error);
@@ -67,7 +66,7 @@ try
 {
     result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window), cancel.Token);
 }
-catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
+catch (Exception ex) when (DiagnosisRunner.IsModelServerFailure(ex))
 {
     result = RunResult.Stopped($"Ollama at {options.Ollama.Endpoint} failed: {ex.Message}\nIs it running, with the model pulled? See the README.", DateTimeOffset.UtcNow - startedAt);
 }
@@ -88,7 +87,11 @@ if (result.Diagnosis is { } diagnosis)
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));
     if (result.InventedEvidence.Count > 0)
     {
-        Console.WriteLine($"Invented evidence: {result.InventedEvidence.Count} (see run.json).");
+        Console.WriteLine($"Invented evidence: {result.InventedEvidence.Count} on the first check, {result.Correction?.StillInvented.Count} after the correction (see run.json).");
+        if (result.Correction?.Failure is { } reason)
+        {
+            Console.WriteLine($"The correction wasn't used: {reason}");
+        }
     }
 }
 else
