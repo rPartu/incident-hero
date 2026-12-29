@@ -2,12 +2,12 @@
 
 ## 1. The answer's shape
 
-- [ ] 1.1 Remove the confidence (design decision 1): from `Diagnosis`, `Instructions.AnswerRequest`, the
+- [x] 1.1 Remove the confidence (design decision 1): from `Diagnosis`, `Instructions.AnswerRequest`, the
   existing tests' answers, and the diagnosis description in `openspec/config.yaml`, which says instead that
   agreement across runs measures how sure the agent is. Verify: the agent's tests pass, one of them checks
   that a saved `diagnosis.json` has no confidence, and a search of `src/`, `tests/`, the README and
   `openspec/config.yaml` finds no field or request for one.
-- [ ] 1.2 Add the `no-fault` answer (decision 2): the category and its line in the list, `none` in the
+- [x] 1.2 Add the `no-fault` answer (decision 2): the category and its line in the list, `none` in the
   component's description, the check in `DiagnosisRunner` that the two go together, the two additions to
   "How to investigate", and a sentence in the README's "Diagnosing an incident". Verify: tests show that
   `no-fault` with `none` gives a diagnosis, and that `no-fault` with `payments-api`, and

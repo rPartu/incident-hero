@@ -52,8 +52,7 @@ public sealed class DiagnosisRunnerTests
                 { "callId": "Q1", "quote": "/entries/{entryId:guid}/settle", "observation": "The settle route is listed." },
                 { "callId": "Q1", "quote": "p95 4.2 s", "observation": "Made up." },
                 { "callId": "Q7", "quote": "anything", "observation": "No such call." }
-              ],
-              "confidence": 60
+              ]
             }
             """);
 
@@ -87,13 +86,71 @@ public sealed class DiagnosisRunnerTests
     [Fact]
     public async Task An_answer_with_a_category_off_the_list_fails_and_keeps_the_raw_answer()
     {
-        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [], "confidence": 10 }""";
+        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [] }""";
 
         var (result, _, _) = await RunAsync(answer);
 
         Assert.Null(result.Diagnosis);
         Assert.NotNull(result.Failure);
         Assert.Equal(answer, result.RawAnswer);
+    }
+
+    [Fact]
+    public async Task A_healthy_lab_can_be_answered_with_no_fault()
+    {
+        var (result, _, _) = await RunAsync(Answer("none", "no-fault"));
+
+        Assert.Null(result.Failure);
+        Assert.Equal(("none", Category.NoFault), (result.Diagnosis!.Component, result.Diagnosis.Category));
+        Assert.Empty(result.InventedEvidence);
+    }
+
+    [Theory]
+    [InlineData("payments-api", "no-fault")]
+    [InlineData("none", "query-performance")]
+    public async Task A_component_that_does_not_fit_its_category_fails_and_keeps_the_raw_answer(string component, string category)
+    {
+        var answer = Answer(component, category);
+
+        var (result, _, _) = await RunAsync(answer);
+
+        Assert.Null(result.Diagnosis);
+        Assert.Contains($"'{component}'", result.Failure, StringComparison.Ordinal);
+        Assert.Equal(answer, result.RawAnswer);
+    }
+
+    [Fact]
+    public async Task An_answer_without_evidence_fails()
+    {
+        var (result, _, _) = await RunAsync("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""");
+
+        Assert.Null(result.Diagnosis);
+        Assert.Equal("The answer had no diagnosis or no evidence.", result.Failure);
+    }
+
+    [Fact]
+    public async Task The_saved_diagnosis_has_no_confidence_and_the_model_is_not_asked_for_one()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            var (result, recorder, model) = await RunAsync(Answer("ledger-api", "query-performance"));
+
+            var folder = RunWriter.Write(root, Start, Models("first:4b", "second:8b"), Window, result, recorder);
+
+            using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "diagnosis.json")));
+            Assert.Equal(["component", "category", "mechanism", "evidence"], saved.RootElement.EnumerateObject().Select(property => property.Name));
+            var schema = Assert.IsType<ChatResponseFormatJson>(model.Requests[^1].Options?.ResponseFormat).Schema.ToString();
+            Assert.Contains("no-fault", schema, StringComparison.Ordinal);
+            Assert.DoesNotContain("confidence", schema, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -124,6 +181,16 @@ public sealed class DiagnosisRunnerTests
             }
         }
     }
+
+    // An answer whose one quote is in the scripted query's output.
+    private static string Answer(string component, string category) => $$"""
+        {
+          "component": "{{component}}",
+          "category": "{{category}}",
+          "mechanism": "x",
+          "evidence": [{ "callId": "Q1", "quote": "/entries/{entryId:guid}/settle", "observation": "The settle route is listed." }]
+        }
+        """;
 
     private static (string? Model, object? ContextLength) ModelSettings(ChatOptions? options) =>
         (options?.ModelId, options?.AdditionalProperties?[OllamaOption.NumCtx.Name]);

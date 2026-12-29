@@ -41,11 +41,15 @@ The simpler options don't work as well:
 - **`none` alone, without a category.** The category list is what the model reads when it decides,
   so the option has to be there.
 
-The instructions get two lines. Under "How to investigate", step 4 becomes: stop when the evidence
+The instructions get two lines. Under "How to investigate", the last step becomes: stop when the evidence
 points at one component and one category, or, when nothing changed between the baseline and the
-window (rates, errors, latency), answer `no-fault`. A new step 3 adds that one point out of line with
+window (rates, errors, latency), answer `no-fault`. A new step before it adds that one point out of line with
 its neighbours is noise, not an incident: look for a change that lasts, or that shows in more than one
-signal. Neither names a fault.
+signal. Neither names a fault. The opening line, the task and the answer request also say that nothing
+may be wrong: they used to tell the model to find a fault.
+
+An answer with an empty evidence list fails too. Without that, a `no-fault` with nothing behind it
+would pass as having no invented evidence.
 
 ### 3. What an exact quote is, said where the model reads it
 Three places say how to quote, and all three change:

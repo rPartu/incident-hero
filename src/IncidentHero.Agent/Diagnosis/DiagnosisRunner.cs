@@ -41,9 +41,14 @@ public sealed class DiagnosisRunner(
         try
         {
             diagnosis = answer.Result;
-            if (diagnosis is null || diagnosis.Evidence is null)
+            if (diagnosis?.Evidence is not { Count: > 0 })
             {
                 failure = "The answer had no diagnosis or no evidence.";
+                diagnosis = null;
+            }
+            else if (!ComponentFitsCategory(diagnosis))
+            {
+                failure = $"The answer names the component '{diagnosis.Component}' with the category {diagnosis.Category}: no-fault goes with none, and every other category with a component.";
                 diagnosis = null;
             }
         }
@@ -62,6 +67,10 @@ public sealed class DiagnosisRunner(
             Usage(answer.Usage),
             stopwatch.Elapsed);
     }
+
+    // Any other pairing, such as payments-api with no-fault, can't be graded.
+    private static bool ComponentFitsCategory(Diagnosis diagnosis) =>
+        string.Equals(diagnosis.Component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase) == (diagnosis.Category == Category.NoFault);
 
     private static TokenUsage Usage(UsageDetails? usage) => new(usage?.InputTokenCount, usage?.OutputTokenCount);
 }

@@ -17,5 +17,6 @@ public static class Categories
         ("resource-exhaustion", "CPU, memory, threads or disk run out"),
         ("traffic-change", "more, or different, incoming traffic than before"),
         ("data-problem", "the data itself is wrong, duplicated or unexpected"),
+        ("no-fault", "nothing in the window differs from the baseline in a way that harms requests; the component is none"),
     ];
 }

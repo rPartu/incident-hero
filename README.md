@@ -222,7 +222,8 @@ container still uses the volume.
 ## Diagnosing an incident
 
 The incident agent (`src/IncidentHero.Agent`) investigates the running lab with a local model and
-names the component at fault and the category of fault, with evidence. It writes its own LogQL,
+names the component at fault and the category of fault, with evidence. When nothing is wrong, it can
+say so: the component is `none` and the category `no-fault`. It writes its own LogQL,
 PromQL and TraceQL queries and runs them through [Grafana's MCP server](https://github.com/grafana/mcp-grafana),
 which the lab starts in a container on port 8000, with read tools only. It only reads telemetry and
 never changes the lab.

@@ -8,8 +8,9 @@ namespace IncidentHero.Agent.Diagnosis;
 public static class Instructions
 {
     public static string Build(IncidentWindow window) => $$"""
-        You are an on-call engineer investigating an incident in a small payments system. Find the one
-        component at fault and the category of fault, with evidence from the system's telemetry.
+        You are an on-call engineer investigating a possible incident in a small payments system. Find the
+        one component at fault and the category of fault, or that nothing is wrong, with evidence from the
+        system's telemetry.
 
         ## The system
         - load-generator sends payments to payments-api over HTTPS, at a steady rate.
@@ -52,7 +53,11 @@ public static class Instructions
         2. Narrow down with logs (errors and warnings, what repeats) and traces (where the time goes, what fails).
         3. Before deciding, check the look-alikes: is the component that shows the most errors the cause,
            or is it reacting to something else?
-        4. Stop when the evidence points at one component and one category.
+        4. One point out of line with its neighbours is noise, not an incident. Look for a change that lasts,
+           or that shows in more than one signal.
+        5. Stop when the evidence points at one component and one category. If requests succeed, and rates,
+           errors and latency match the baseline, nothing is wrong: the category is no-fault and the
+           component is none.
 
         ## Categories
         {{string.Join("\n", Categories.All.Select(c => $"- {c.Name}: {c.Meaning}"))}}
@@ -62,7 +67,7 @@ public static class Instructions
         it comes from and quote text or a number exactly as it appears in that call's output.
         """;
 
-    public const string Task = "Investigate the incident in the window above with the query tools. When you have found the component and the category, summarise your findings and the evidence for them, citing call IDs.";
+    public const string Task = "Investigate the incident in the window above with the query tools. When you have found the component and the category, or that nothing is wrong, summarise your findings and the evidence for them, citing call IDs.";
 
-    public const string AnswerRequest = "Now give your diagnosis: the component, the category from the list, the mechanism, the evidence (each citing a call ID and quoting its output exactly) and your confidence.";
+    public const string AnswerRequest = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence (each citing a call ID and quoting its output exactly). If nothing is wrong, the component is none and the category is no-fault, with the evidence that shows it.";
 }
