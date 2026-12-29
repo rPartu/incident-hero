@@ -1,0 +1,44 @@
+# Tasks
+
+## 1. The answer's shape
+
+- [ ] 1.1 Remove the confidence (design decision 1): from `Diagnosis`, `Instructions.AnswerRequest`, the
+  existing tests' answers, and the diagnosis description in `openspec/config.yaml`, which says instead that
+  agreement across runs measures how sure the agent is. Verify: the agent's tests pass, one of them checks
+  that a saved `diagnosis.json` has no confidence, and a search of `src/`, `tests/`, the README and
+  `openspec/config.yaml` finds no field or request for one.
+- [ ] 1.2 Add the `no-fault` answer (decision 2): the category and its line in the list, `none` in the
+  component's description, the check in `DiagnosisRunner` that the two go together, the two additions to
+  "How to investigate", and a sentence in the README's "Diagnosing an incident". Verify: tests show that
+  `no-fault` with `none` gives a diagnosis, and that `no-fault` with `payments-api`, and
+  `query-performance` with `none`, both fail with the raw answer kept.
+
+## 2. Exact quotes
+
+- [ ] 2.1 Say what an exact quote is in the `Quote` description, the instructions' "Evidence" section and
+  the answer request (decision 3), naming the three mistakes the runs made. Verify: the agent's tests
+  pass, and the three texts agree with each other and with `CitationVerifier`: a quote that follows them
+  passes the check.
+- [ ] 2.2 Add the correction to `DiagnosisRunner` (decision 4): `EvidenceCorrection`,
+  `Instructions.Correction`, and `CitationVerifier` taking a list of evidence. `RunResult` keeps the first
+  check in `InventedEvidence` and gains the correction. Verify, with scripted answers:
+  - a clean answer asks for no correction;
+  - a reworded quote is corrected, and the diagnosis keeps its component, category and mechanism;
+  - an invented figure swapped for a real line is still in `InventedEvidence`;
+  - a correction that isn't JSON, or has no evidence, leaves the first answer in place with the reason;
+  - the request holds the flagged quote, the reason and the cited output once per call, or the calls that
+    exist when the cited one doesn't.
+- [ ] 2.3 Write the correction to `run.json` and print both counts (decision 5). Update the README on the
+  correction and on `inventedEvidence` being the first check, and `openspec/config.yaml` on grading by it.
+  Verify: a test reads a saved run back and finds `inventedEvidence` and `correction` with its four
+  fields, and finds no `correction` when nothing was flagged.
+
+## 3. Verification
+
+- [ ] 3.1 Run the proposal's Check and record it in the change's `notes.md`:
+  1. Build with no warnings, `dotnet format --verify-no-changes` is clean, and all four test projects pass.
+  2. On Roger's machine, which has the GPU for the model: start the lab, wait for more than twice the
+     window, and run `diagnose --window 5m`. `diagnosis.json` has no confidence, and `run.json` shows the
+     first check, and the correction if anything was flagged.
+  3. Note, without requiring any result: whether the answer is `no-fault`, how many quotes were flagged
+     before and after the correction, and the time and tokens the correction took.

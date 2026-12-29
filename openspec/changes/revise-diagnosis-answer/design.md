@@ -125,7 +125,7 @@ its last message. The existing tests lose their `confidence`.
   left to Phase 2's judge.
 - **A correction costs one more model call:** about 15,000 tokens in and a few hundred out (tens of
   seconds at the 46 tokens a second measured on the 8 GB GPU), on runs that flagged anything, which so
-  far is every run but one.
+  far is every recorded run.
 - **`no-fault` may become the easy answer** on a real fault with weak signals. Phase 2 runs the faulty
   scenarios and the healthy lab side by side, so false alarms and missed faults are both counted.
 - **Old run records have a confidence.** Nothing reads them yet, and JSON reading ignores the extra
