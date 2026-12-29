@@ -113,3 +113,9 @@ diagnosis; 2 of the 4 quotes in its answer are flagged, as by hand. Run 6 shows 
 all its saved quotes are real, and its answer is still wrong.
 
 Build, format and all 123 tests pass: harness 36, agent 68, integration 15, scenario regression 4.
+
+## Verification (2026-12-29)
+
+No critical findings; 2 warnings and 4 suggestions, all fixed in commit 9447110. The recorded runs give the
+same counts with the fixed check, and all 131 tests pass: harness 36, agent 76, integration 15, scenario
+regression 4. No live run was made after the fixes.
