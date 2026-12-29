@@ -37,3 +37,21 @@ tokens in and 7,664 out, the answer 10,784 in and 528 out.
   warn about; 3 gave the log tool `startTime` and `endTime`, as in earlier runs; 1 made up LogQL syntax.
 
 After it, the schema asks for at least one piece of evidence, and the instructions say what shows a healthy system.
+
+### Second run (same lab, commit db0a705): right answer, every quote flagged, no correction
+
+**`none`, `no-fault`** again, this time with 7 pieces of evidence. It took 276 s: 15 queries ran, 5 of which
+failed, and 2 more were refused. The investigation took 136,133 tokens in and 4,930 out, the answer 10,030
+in and 991 out. `diagnosis.json` has no confidence, and `run.json` has the first check and the correction.
+
+- **All 7 quotes were flagged, rightly.** The model shortened the JSON instead of copying a piece of it: 4
+  quotes have `...` in the middle, 2 of them with "~20 req/s all 200s" written in, and 3 leave fields out
+  without a sign. Its summary of the investigation already had the shortened versions.
+- **Two also cite the wrong call.** The line count quoted for Q5 is Q6's, and the one for Q6 is Q8's.
+- **The correction wasn't used, so 7 were still flagged after it.** It took 4,832 tokens in and 4,096 out,
+  which is the output limit, and the reply had no text. The limit includes the model's thinking, so it most
+  likely spent all of it thinking. The first answer was kept, as designed.
+- **It said latency hadn't changed, again without asking for it.** No query was about latency.
+- **"All services reported healthy" isn't what Q14 and Q15 show:** they cover only the telemetry collector and
+  RabbitMQ, not the three services.
+- **The 5 failures:** 2 gave the log tool `startTime` and `endTime`, and 3 were counts without a range.
