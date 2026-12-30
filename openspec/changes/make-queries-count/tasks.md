@@ -2,12 +2,12 @@
 
 ## 1. Tidy-up
 
-- [ ] 1.1 Move the printing of a result from `Program` to `Runs/ConsoleReport.cs` (design decision 1). Verify: a test
+- [x] 1.1 Move the printing of a result from `Program` to `Runs/ConsoleReport.cs` (design decision 1). Verify: a test
   reads what it writes for a diagnosis, for one with a replaced component and invented evidence, and for a run
   without a diagnosis, and it is what `Program` prints today.
-- [ ] 1.2 Move the rules of a diagnosis from `DiagnosisRunner` to `Diagnosis.Check()` (decision 1). Verify: the tests in
+- [x] 1.2 Move the rules of a diagnosis from `DiagnosisRunner` to `Diagnosis.Check()` (decision 1). Verify: the tests in
   `DiagnosisRunnerTests` pass unchanged.
-- [ ] 1.3 Rename `GrafanaTools` to `GrafanaMcp` and `QueryTool` to `GrafanaTool`, list the tools the agent gets
+- [ ] 1.3 Rename `GrafanaTools` to `GrafanaMcp`, `QueryTool` to `GrafanaTool` and `RecordedTool` to `InvestigatorTool`, list the tools the agent gets
   under that name, and call the server with the MCP client's `CallAsync` (decision 1). The tests get an in-memory MCP
   server in `Support/`. Verify: the agent's tests pass, those against a real lab included, no old name is left in
   `src/`, `tests/` or the README, and `Read` no longer tells result types apart.
@@ -17,8 +17,8 @@
 ## 2. Queries that work
 
 - [ ] 2.1 Offer every time range as `start` and `end` (decision 2): `GrafanaTool` finds the server's two names in the
-  tool's schema and replaces them in the schema, the call and the result, and `RecordedTool` offers that schema.
-  Verify with tests in `GrafanaToolTests` and `RecordedToolTests`:
+  tool's schema and replaces them in the schema, the call and the result, and `InvestigatorTool` offers that schema.
+  Verify with tests in `GrafanaToolTests` and `InvestigatorToolTests`:
   - the offered schema has `start` and `end`, also where a description mentions them, and not the server's names;
   - the server gets its own names, for given times and for the defaults, and the recorded arguments have `start` and `end`;
   - a time given under the server's own name is used, and the default doesn't replace it;

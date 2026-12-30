@@ -148,10 +148,12 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(answer, result.RawAnswer);
     }
 
-    [Fact]
-    public async Task An_answer_without_evidence_fails()
+    [Theory]
+    [InlineData("""{ "component": "none", "category": "no-fault", "mechanism": "x" }""")]
+    [InlineData("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""")]
+    public async Task An_answer_without_evidence_fails(string answer)
     {
-        var (result, _, _) = await RunAsync("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""");
+        var (result, _, _) = await RunAsync(answer);
 
         Assert.Null(result.Diagnosis);
         Assert.Equal("The answer had no diagnosis or no evidence.", result.Failure);

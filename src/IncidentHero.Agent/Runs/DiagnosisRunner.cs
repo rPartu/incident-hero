@@ -37,39 +37,11 @@ public sealed class DiagnosisRunner(
         history.Add(new ChatMessage(ChatRole.User, AnalystPrompt.Request));
         var answer = await analyst.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
 
-        Diagnosis? diagnosis = null;
-        string? failure = null;
-        string? replacedComponent = null;
-        try
-        {
-            diagnosis = answer.Result;
-            if (diagnosis?.Evidence is not { Count: > 0 })
-            {
-                failure = "The answer had no diagnosis or no evidence.";
-                diagnosis = null;
-            }
-            else if (diagnosis.Category == Category.NoFault)
-            {
-                // Nothing is at fault, so a component named here, usually the last one looked at, says
-                // nothing. The run record keeps it.
-                replacedComponent = IsNone(diagnosis.Component) ? null : diagnosis.Component;
-                diagnosis = diagnosis with { Component = Diagnosis.NoComponent };
-            }
-            else if (IsNone(diagnosis.Component))
-            {
-                // It says that something is wrong but not where, so it can't be graded.
-                failure = $"The answer has the category {diagnosis.Category} but names the component '{diagnosis.Component}'.";
-                diagnosis = null;
-            }
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
-        {
-            failure = $"The answer couldn't be read as a diagnosis: {ex.Message}";
-        }
-
+        var read = Read(answer);
+        var diagnosis = read.Diagnosis;
         return new RunResult(
             diagnosis,
-            failure,
+            read.Failure,
             diagnosis is null ? answer.Text : null,
             investigation.Text,
             diagnosis is null ? [] : CitationVerifier.Find(diagnosis.Evidence, recorder),
@@ -77,11 +49,21 @@ public sealed class DiagnosisRunner(
             Usage(answer.Usage),
             stopwatch.Elapsed)
         {
-            ReplacedComponent = replacedComponent,
+            ReplacedComponent = read.ReplacedComponent,
         };
     }
 
-    private static bool IsNone(string component) => string.Equals(component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase);
+    private static CheckedDiagnosis Read(AgentResponse<Diagnosis> answer)
+    {
+        try
+        {
+            return answer.Result.Check();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            return new(null, $"The answer couldn't be read as a diagnosis: {ex.Message}");
+        }
+    }
 
     private static TokenUsage Usage(UsageDetails? usage) => new(usage?.InputTokenCount, usage?.OutputTokenCount);
 }

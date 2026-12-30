@@ -20,8 +20,8 @@ versions of the MCP server and the libraries:
   loop already leaves the tools out. In a test with a scripted model that asks for a query anyway, the run
   ended with no text, which is how the runs without findings look.
 - Two layers wrap each tool. `QueryTool`, which decision 1 renames to `GrafanaTool`, is about the server: it
-  fills in default arguments and reads the result. `RecordedTool` is about the run: it numbers, limits and
-  records the calls, and is what the model sees.
+  fills in default arguments and reads the result. `RecordedTool`, renamed to
+  `InvestigatorTool`, is about the run: it numbers, limits and records the calls, and is what the model sees.
 
 ## Goals / Non-Goals
 
@@ -44,7 +44,10 @@ It changes no behaviour except the missing tool's message, so the live runs befo
   component `none`, and a fault needs a component. It returns the checked diagnosis with the component it
   replaced, or the reason it failed. It doesn't return a `RunResult`, which also holds tokens and duration. The runner still
   handles an answer that can't be read, because that comes from the agent framework.
-- **`GrafanaTools` becomes `GrafanaMcp`,** since it holds the connection too, and **`QueryTool` becomes `GrafanaTool`.**
+- **Three classes get names that say what they are:** `GrafanaTools` becomes `GrafanaMcp`, since it holds the
+  connection too. `QueryTool` becomes `GrafanaTool`, one of the server's tools. `RecordedTool` becomes
+  `InvestigatorTool`, that tool as given to the investigator: numbered, limited and recorded. It works like middleware,
+  but it stays a tool, because it also decides what schema the model sees.
 - **The tools the agent gets** become a list with that name, each with its default arguments. Today they are the
   keys of a method called `DefaultArguments`. A tool the server doesn't offer stops the run with its name.
 - **`GrafanaTool` calls the server with the MCP client's own `CallAsync`,** which always returns the same result type.
@@ -58,7 +61,7 @@ log queries. The server would then reject a metrics range query, and a log query
 `GrafanaTool` finds the server's names in the tool's own schema: the arguments that start with `start` and `end`.
 In all 20 of the server's tools, those are only ever the time range. It then does three things:
 - **Schema:** it replaces the server's two names with `start` and `end` in the schema's text. That covers
-  the properties and the descriptions that mention them. `RecordedTool` offers this schema.
+  the properties and the descriptions that mention them. `InvestigatorTool` offers this schema.
 - **Call:** it changes `start` and `end` back just before calling the server. The defaults and the
   recorded arguments use `start` and `end`.
 - **Result:** it replaces the server's two names in the text that comes back too. The server's errors list

@@ -78,28 +78,7 @@ catch (OperationCanceledException) when (cancel.IsCancellationRequested)
 
 // Saved however the run ended: the queries of a run that failed show how far it got.
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
-
-Console.WriteLine();
-var failed = recorder.Calls.Count(call => call.Outcome == "error");
-var pastLimit = recorder.Calls.Count(call => call.Outcome == "limit");
-Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {failed} failed, in {result.Duration.TotalSeconds:0} s. {pastLimit} more were refused, past the limit.");
-if (result.Diagnosis is { } diagnosis)
-{
-    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));
-    if (result.ReplacedComponent is { } replaced)
-    {
-        Console.WriteLine($"The model named {replaced} with no-fault, so the component was saved as none.");
-    }
-    if (result.InventedEvidence.Count > 0)
-    {
-        Console.WriteLine($"Invented evidence: {result.InventedEvidence.Count} (see run.json).");
-    }
-}
-else
-{
-    Console.WriteLine($"No diagnosis: {result.Failure}");
-}
-Console.WriteLine($"Saved in {folder}");
+ConsoleReport.Write(Console.Out, result, recorder, folder);
 return result.Diagnosis is null ? 2 : 0;
 
 async Task<GrafanaTools?> ConnectToGrafanaAsync()
