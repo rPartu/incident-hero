@@ -83,8 +83,8 @@ Alternatives:
 
 ### 4. The filtered query replaces a sentence
 The instructions show `rate(http_server_request_duration_seconds_count{service_name="payments-api"}[1m])` inside a full
-`sum by`, and lose the sentence about where filters go. All 19 failures put the filter after the example's
-closing bracket, so the model copies the example and adds to its end. An example to copy fits that better
+`sum by`, and lose the sentence about where filters go. All 19 failures put the filter after a finished
+query, 17 of them after the prompt's own example, so the model copies the example and adds to its end. An example to copy fits that better
 than a rule. The baseline line names `start` and `end`.
 
 ## Under the hood
