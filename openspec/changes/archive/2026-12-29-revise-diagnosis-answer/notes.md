@@ -140,3 +140,23 @@ piece. The quoting rule tells the model not to add them. On the recorded runs, w
 flags 13 of 13 quotes in runs 4 to 6 instead of 9; runs 2 and 3 don't change. No live run has been made with
 the new wording. Build, format
 and all 113 tests pass: harness 36, agent 58, integration 15, scenario regression 4.
+
+## Three runs with the final prompt and check (2026-12-30, commit bca9481)
+
+`diagnose --window 5m` three times on a healthy lab, with `qwen3.5:4b` for both agents.
+
+| Run | Answer | Queries: ran / failed / refused | Flagged | Run time |
+| --- | --- | --- | --- | --- |
+| 7 | `none`, `no-fault` | 15 / 4 / 3 | 2 of 6 | 118 s |
+| 8 | `none`, `no-fault` (named payments-api) | 15 / 6 / 6 | 5 of 5 | 159 s |
+| 9 | `none`, `no-fault` | 15 / 5 / 9 | 5 of 6 | 161 s |
+
+- **All three answers are right, and none would pass "no invented evidence".** 12 of 17 quotes are flagged,
+  against 13 of 13 in runs 4 to 6 with the same check.
+- **9 of the 12 break the rule of one field and its value:** 3 copy a whole object and end it themselves, 2 leave
+  labels out, 2 reorder fields, and 2 join text with `...`. The other 3 are a real figure from another call, one
+  of them cited to a query that failed.
+- **Ignoring closing punctuation would have saved 2 of the 12.**
+- **All three say that latency was stable, and none measured it.** Run 7 left `le` out of its p95 queries, which
+  returned nothing; run 8 asked after its queries were used up; run 9 didn't ask. The answers are right
+  because the lab was healthy. The same investigation could miss a fault that only shows in latency.
