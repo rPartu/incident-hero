@@ -1,7 +1,7 @@
 using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Runs;
 
-namespace IncidentHero.Agent.Tests;
+namespace IncidentHero.Agent.Tests.Unit;
 
 public sealed class CitationVerifierTests
 {

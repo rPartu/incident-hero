@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests for the incident agent. Most run on a scripted fake model, so they need neither the lab nor
-       Ollama.
-       GrafanaLabTests start a lab through the AppHost, so they need Docker. Nothing needs a model.
+  <!-- Tests for the incident agent. Those in Unit/ run entirely in their own process, with a scripted
+       model and an in-memory MCP server, so they need neither the lab nor Docker. Those in Integration/
+       start a lab through the AppHost, so they need Docker. Nothing needs Ollama.
        Kept out of scenario workspaces, like the agent itself. -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>

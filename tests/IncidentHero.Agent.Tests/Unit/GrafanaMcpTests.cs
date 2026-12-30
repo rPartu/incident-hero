@@ -2,7 +2,7 @@ using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Incident;
 using ModelContextProtocol.Server;
 
-namespace IncidentHero.Agent.Tests;
+namespace IncidentHero.Agent.Tests.Unit;
 
 public sealed class GrafanaMcpTests
 {

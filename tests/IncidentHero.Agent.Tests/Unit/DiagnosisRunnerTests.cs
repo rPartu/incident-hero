@@ -11,7 +11,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OllamaSharp.Models;
 
-namespace IncidentHero.Agent.Tests;
+namespace IncidentHero.Agent.Tests.Unit;
 
 // The agent loop with a scripted model: one query, then findings, then the structured answer.
 public sealed class DiagnosisRunnerTests

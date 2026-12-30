@@ -9,7 +9,7 @@ using IncidentHero.Agent.Runs;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Client;
 
-namespace IncidentHero.Agent.Tests;
+namespace IncidentHero.Agent.Tests.Integration;
 
 // The agent's tools against a real lab, started through the AppHost: that the lab's MCP server offers
 // them, and that our default arguments work with it. What the server and the backends do with a query
