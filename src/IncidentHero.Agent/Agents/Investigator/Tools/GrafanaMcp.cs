@@ -36,9 +36,11 @@ public sealed class GrafanaMcp : IAsyncDisposable
 
     public ValueTask DisposeAsync() => _client.DisposeAsync();
 
-    // The tools the agent gets, each with the arguments used when the model leaves them out. The server
-    // has about 20, and every description takes up some of the model's context. Its own defaults
-    // look at the last hour, not at the incident, and return more text.
+    // The tools the agent gets. They are named here, rather than taking all the server offers, because a
+    // local model has a small context: the schemas of all 20 would fill about a fifth of it on every
+    // turn, before any telemetry. More tools that look alike are also easier to mix up.
+    // Each comes with the arguments used when the model leaves them out. The server's own defaults look
+    // at the last hour, not at the incident, and return more text.
     private static Dictionary<string, Dictionary<string, object?>> NeededTools(IncidentWindow window)
     {
         var start = IncidentWindow.Format(window.Start);

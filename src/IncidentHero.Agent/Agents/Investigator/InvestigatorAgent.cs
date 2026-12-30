@@ -22,6 +22,11 @@ public static class InvestigatorAgent
         // refuse past MaxToolCalls, and this stops a model that keeps calling anyway.
         var withTools = model.AsBuilder()
             .UseFunctionInvocation(configure: client => client.MaximumIterationsPerRequest = options.MaxToolCalls + 2)
+            // Sees every request the loop sends. Once the queries are used up, it takes the tools away and
+            // asks for the findings: left alone, a small model goes on querying and ends with none.
+            .Use((messages, request, next, ct) => recorder.Calls.Count < options.MaxToolCalls
+                ? next.GetResponseAsync(messages, request, ct)
+                : next.GetResponseAsync([.. messages, new ChatMessage(ChatRole.User, InvestigatorPrompt.WriteFindings)], WithoutTools(request), ct), null)
             .Build();
 
         return new ChatClientAgent(withTools, new ChatClientAgentOptions
@@ -30,5 +35,12 @@ public static class InvestigatorAgent
             ChatOptions = chatOptions,
             UseProvidedChatClientAsIs = true,
         });
+    }
+
+    private static ChatOptions? WithoutTools(ChatOptions? request)
+    {
+        var copy = request?.Clone();
+        copy?.Tools = null;
+        return copy;
     }
 }

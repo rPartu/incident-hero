@@ -78,4 +78,7 @@ public static class InvestigatorPrompt
         """;
 
     public const string Task = "Investigate the incident in the window above with the query tools. When you have found the component and the category, or that nothing is wrong, summarise your findings and the evidence for them, citing call IDs.";
+
+    // Sent when the queries are used up.
+    public const string WriteFindings = "Your queries are used up. Write your findings now: the component and the category, or that nothing is wrong, and the evidence for them, citing call IDs.";
 }
