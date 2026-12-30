@@ -190,3 +190,21 @@ right in 1 of 2 runs.
 
 The instructions now judge the window on its own first, and use the baseline only to see when a problem started.
 The answer request says the same. No live run has been made with this wording.
+
+## Three runs on provider-timeouts with the final wording (2026-12-30, commit d673d79)
+
+The fault was on in both periods, as in runs 11 to 13.
+
+| Run | Answer | Flagged |
+| --- | --- | --- |
+| 14 | `payments-api`, `resilience-misconfigured`: both right | 4 of 5 |
+| 15 | `payments-api`, `dependency-failing`: right component, wrong category | 0 of 2 |
+| 16 | No answer; the investigator's findings named `payments-api`, `dependency-failing` | - |
+
+- **None answered `no-fault`**, against 2 of the 3 runs before with the fault in both periods (11 to 13). Run 15
+  says outright that the fault existed before the window.
+- **Run 14 is the first with the right category, but part of its reasoning is wrong:** its findings say that the
+  baseline had no timeouts. It had them; the query was cut to 10 lines that didn't show one.
+- **Run 16's analyst wrote 4,096 tokens, the output limit, and no text.** The limit includes the model's
+  thinking, so it most likely spent all of it thinking, as the old correction once did. The run was recorded as
+  failed, as designed.
