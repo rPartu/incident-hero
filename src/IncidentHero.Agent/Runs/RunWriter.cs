@@ -47,7 +47,6 @@ public static class RunWriter
             largestOutputCharacters = calls.Count > 0 ? calls.Max(call => call.Output.Length) : 0,
             replacedComponent = result.ReplacedComponent,
             inventedEvidence = result.InventedEvidence,
-            correction = result.Correction,
             findings = result.Findings,
             calls,
         };

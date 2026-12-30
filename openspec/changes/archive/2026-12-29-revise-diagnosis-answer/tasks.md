@@ -27,7 +27,7 @@
     the first answer in place with the reason;
   - the request holds the flagged quote, the reason and the cited output once per call, and the
     right call when only the ID was wrong.
-- [x] 2.3 Write the correction to `run.json` and print both counts (decision 5). Update the README on the
+- [x] 2.3 Write the correction to `run.json` and print both counts. Update the README on the
   correction and on `inventedEvidence` being the first check, and `openspec/config.yaml` on grading by it.
   Verify: a test reads a saved run back and finds `inventedEvidence` and `correction` with its
   fields, and finds no `correction` when nothing was flagged.
@@ -43,6 +43,10 @@
 - [x] 2.7 After the last live runs: ignore what the model adds after a copied piece, and flag evidence from
   refused or failed calls (decision 3). Verify: tests with quotes from the runs, `"data":[]` against a
   result with data still flagged, and the recorded runs checked again with the new code.
+- [x] 2.8 Remove the correction (2.2, 2.3 and 2.5) after weighing it against the live runs (decision 4), with
+  its spec requirement, tests and docs. The quoting rule asks for one field and its value, and rules out calls
+  that answered ERROR or LIMIT. Verify: nothing in `src/`, `tests/`, the README or the main spec mentions
+  a correction, and all four test projects pass.
 
 ## 3. Verification
 

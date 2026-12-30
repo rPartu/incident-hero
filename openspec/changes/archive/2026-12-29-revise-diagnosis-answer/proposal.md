@@ -23,21 +23,15 @@ investigates:
   when nothing changed between the baseline and the window, and that a single unusual point is not an
   incident.
 - **Exact quotes:** the answer request says what an exact quote is (an unbroken piece of the
-  output, copied character for character, not a sentence about it), and the run gets one chance to correct flagged evidence.
-  When the check flags evidence, the answering agent is shown each flagged quote, why it was flagged
-  and the output of the call it cited, and is asked for the evidence again. Only the evidence may change. The corrected evidence is
-  checked the same way, and the run record keeps both checks.
+  output, copied character for character, not a sentence about it), short, and from a query that returned a result.
 - **The check itself changes,** after what the live runs showed. A figure only matches a whole figure
   (`0.9` isn't in `0.95`), closing brackets, quotes, commas and dots that the model adds after a copied
   piece are ignored, and evidence from a refused or failed query is always flagged. It is done now
   because the check decides what counts as invented, so changing it later would make runs hard to compare.
-- **Grading uses the first check.** "No invented evidence" is judged on the evidence as first given. The
-  check only asks whether a quote appears in the call's output, not whether it supports the
-  observation, so a correction could swap a quote that rightly failed for any real line. The correction gives
-  readable evidence, and the record shows what became of each flagged quote, without lifting the score.
-  Checking that a quote supports its observation is for Phase 2's judge.
 
 ## Out of scope
+- **Correcting flagged evidence.** The first version asked the model once more when quotes were flagged. It
+  was built, tried and removed: see decision 4 of the design.
 - **The eval runner,** and measuring agreement across runs: that is Phase 2.
 - **Changing how the agent investigates:** its tools, its query advice and the tool argument names it
   gets wrong (`startTime` for the log tool). Phase 2 compares instruction versions on the whole golden
@@ -61,14 +55,14 @@ None.
 
 ### Modified Capabilities
 - `incident-agent/diagnosis`: the structured diagnosis loses its confidence and gains the `no-fault`
-  category. Flagged evidence gets one correction, the run record keeps the check before and after
-  the correction, and invented evidence is judged on the first.
+  category. What counts as an exact quote gets stricter about figures and calls without a result,
+  and ignores what the model adds after a copied piece.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
   `Instructions`, `DiagnosisRunner`, `CitationVerifier`), `Runs/` and how `Program` prints the answer.
 - **Tests:** `tests/IncidentHero.Agent.Tests/DiagnosisRunnerTests.cs`, which scripts the model's
-  answers, gains cases for the correction and for `no-fault`, and `CitationVerifierTests.cs` for the check.
+  answers, gains cases for `no-fault`, and `CitationVerifierTests.cs` for the check.
 - **Docs:** the README's description of the diagnosis, and the confidence in `openspec/config.yaml`'s
   project context.
 - **No new packages**, and no change to the lab, the tools or the scenarios.
@@ -76,8 +70,7 @@ None.
 ## Check
 1. Start the lab and wait until it has run for more than twice the window.
 2. Run `diagnose --window 5m` on the healthy lab with the configured model. `diagnosis.json` has no
-   confidence. `run.json` shows the citation check, and the correction if anything was flagged. Whether the
-   answer is `no-fault`, and how many quotes were flagged before and after the correction, are noted, not
-   required.
-3. Run the agent's tests: a scripted `no-fault` answer is saved, and a scripted answer with a reworded
-   quote gets one correction, with both checks in the record.
+   confidence. `run.json` shows the citation check. Whether the answer is `no-fault`, and how many
+   quotes were flagged, are noted, not required.
+3. Run the agent's tests: a scripted `no-fault` answer is saved, and one with a made-up quote is saved with
+   the quote listed as invented.

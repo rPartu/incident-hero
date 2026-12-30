@@ -17,11 +17,7 @@ public static partial class CitationVerifier
         [.. evidence
             .Select(piece => (piece, reason: Reason(piece, recorder)))
             .Where(item => item.reason is not null)
-            .Select(item => new InventedEvidence(item.piece.CallId, item.piece.Quote, item.reason!, FoundIn(item.piece.Quote, recorder)))];
-
-    private static string? FoundIn(string quote, RunRecorder recorder) => !SaysSomething(quote)
-        ? null
-        : recorder.Calls.FirstOrDefault(call => call.Outcome == "ok" && QuotesOnly(call.Output, quote))?.Id;
+            .Select(item => new InventedEvidence(item.piece.CallId, item.piece.Quote, item.reason!))];
 
     private static string? Reason(Evidence evidence, RunRecorder recorder)
     {
@@ -34,15 +30,13 @@ public static partial class CitationVerifier
         {
             return call.Outcome == "limit" ? "the call was refused, so it has no result" : "the call failed, so it has no result";
         }
-        if (!SaysSomething(evidence.Quote))
+        // Empty, or only punctuation.
+        if (!evidence.Quote.Any(char.IsLetterOrDigit))
         {
             return "no quote";
         }
         return QuotesOnly(call.Output, evidence.Quote) ? null : "quote not found in the call's output";
     }
-
-    // Not only punctuation.
-    private static bool SaysSomething(string quote) => quote.Any(char.IsLetterOrDigit);
 
     private static bool QuotesOnly(string output, string quote)
     {

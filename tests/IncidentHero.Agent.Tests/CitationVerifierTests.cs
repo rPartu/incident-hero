@@ -76,17 +76,13 @@ public sealed class CitationVerifierTests
         var flagged = Assert.Single(CitationVerifier.Find([new Evidence("Q1", "LIMIT: this run's 15 queries are used up", "No slow traces.")], recorder));
 
         Assert.Equal(reason, flagged.Reason);
-        Assert.Null(flagged.FoundIn);
     }
 
-    [Fact]
-    public void A_quote_cited_to_the_wrong_call_names_the_call_that_has_it()
-    {
-        Assert.Equal("Q1", Assert.Single(Verify("Q2", "0.00481")).FoundIn);
-        Assert.Null(Assert.Single(Verify("Q2", "7.7")).FoundIn);
-        // Only punctuation, which is in almost any output.
-        Assert.Null(Assert.Single(Verify("Q1", "]}", "{\"a\":[1]}")).FoundIn);
-    }
+    [Theory]
+    [InlineData("")]
+    [InlineData("]}")]
+    public void A_quote_that_says_nothing_is_flagged(string quote) =>
+        Assert.Equal("no quote", Assert.Single(Verify("Q1", quote, "{\"a\":[1]}")).Reason);
 
     private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote, string output = Output)
     {

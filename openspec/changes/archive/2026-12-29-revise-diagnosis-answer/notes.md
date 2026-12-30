@@ -119,3 +119,15 @@ Build, format and all 123 tests pass: harness 36, agent 68, integration 15, scen
 No critical findings; 2 warnings and 4 suggestions, all fixed in commit 9447110. The recorded runs give the
 same counts with the fixed check, and all 131 tests pass: harness 36, agent 76, integration 15, scenario
 regression 4. No live run was made after the fixes.
+
+## The correction removed (2026-12-30)
+
+Reviewed on the pull request and removed: it couldn't raise the score, and with the final check it fixed 3 of
+the 9 quotes flagged in runs 4 to 6 (decision 4). The quoting rule now also asks for one field and its value,
+not a whole object, and says never to cite a call that answered ERROR or LIMIT. No live run has been made with
+the new wording.
+
+Build, format and all 123 tests pass: harness 36, agent 68, integration 15, scenario regression 4. The five
+agent tests against a real lab failed the first time, with a broken connection to Grafana's MCP server, as
+once before, and passed when run again on the same build. Their setup only waits for the server's container to
+be running, not for the server to accept connections.

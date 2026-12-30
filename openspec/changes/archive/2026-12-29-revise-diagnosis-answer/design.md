@@ -58,9 +58,10 @@ asks for at least one piece (`minItems`), and the instructions say what shows a 
 ### 3. What an exact quote is, said where the model reads it
 Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters
 (captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one short
-unbroken piece of the output, character for character, only the part that shows the point and never more
-than 200 characters; don't reword it, don't leave anything out of the middle, don't round or shorten a
-number, and don't join separate pieces, but put each on its own line.
+unbroken piece of the output, character for character: one field and its value, not a whole
+object, and never more than 200 characters; don't reword it, don't leave anything out of the middle, don't
+round or shorten a number, and don't join separate pieces, but put each on its own line; and never cite a
+call that answered ERROR or LIMIT.
 
 The first wording only said "at most 200 characters". In the second live run the model took whole
 results and shortened them to fit, so the rule now asks for the short part and shows one. The example's
@@ -68,9 +69,9 @@ number (`"totalLinesScanned":1234`) is made up, so a model that copies the examp
 
 `CitationVerifier` checks that, and gets stricter in one way: a line that starts or ends with a figure
 must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`,
-`9.3` in `9.3e-05` and `5` in `-5`. A rounded number, or one cut off by the 200-character limit, is now flagged, and
-the correction can fix it. A real figure used for the wrong thing still passes: that is for Phase 2's
-judge. It is done now because the check decides what counts as invented, so changing it later would
+`9.3` in `9.3e-05` and `5` in `-5`. A rounded number, or one cut off by the
+200-character limit, is now flagged. A real figure used for the wrong thing still passes: that is for Phase
+2's judge. It is done now because the check decides what counts as invented, so changing it later would
 make runs hard to compare.
 
 Two more rules came from the last three live runs, for the same reason:
@@ -80,98 +81,42 @@ Two more rules came from the last three live runs, for the same reason:
   `"data":[]` says that nothing was found, and the last word or figure must end where the model closed it.
   Anything changed in the middle is still flagged. What this can hide is that a list went on.
 - **A refused or failed call can't be cited.** A run quoted "LIMIT: this run's 15 queries are used up" as
-  evidence that there were no slow traces, and the text was there. The correction doesn't show these
-  outputs either.
+  evidence that there were no slow traces, and the text was there.
 
-The rule is one constant, `Evidence.QuoteRule`, used in the four places the model is told how to
+The rule is one constant, `Evidence.QuoteRule`, used in the three places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
-"Evidence" section, the answer request and the correction.
+"Evidence" section and the answer request.
 
-### 4. One correction, for the evidence only
-When the first check flags anything, `DiagnosisRunner` asks the answering agent once more, with one
-message built by `Instructions.Correction`:
-- the evidence it gave;
-- each flagged piece: its call ID, its quote and the reason. If another call's output has the quote,
-  the check says which (`InventedEvidence.FoundIn`): two of the recorded runs only cited the wrong call;
-- the full output of each call involved that has a result, once per call;
-- the request: give the whole evidence list again, keep what was right, correct the rest from the
-  outputs, and leave out a piece the outputs don't show.
+### 4. No correction of flagged evidence
+The first version showed the model its flagged quotes and the outputs they cited, and asked once more
+for the evidence. It was built and tried in the live runs, then removed:
+- **It couldn't raise the score.** It only changed the evidence, never the component or the category, and
+  grading had to use the first check: the check can't tell whether a quote supports its claim, so a
+  correction could swap an invented quote for any real line.
+- **It fixed little.** In the last three runs, with the final check, 9 of 13 quotes were flagged before it
+  and 6 after. Two of the three it fixed were in the run whose answer was wrong.
+- **It cost** about 90 lines, one more model call on nearly every run, and a second list of evidence in the
+  run record.
 
-**The message stands on its own; the conversation isn't sent again.** With the MCP tools an
-investigation used over 200,000 tokens in across its turns, so its last turns probably came close to
-25,000. Adding the outputs a second time could pass the 32,768 limit, and Ollama then drops the oldest
-messages without saying so. Alone, the correction is a few thousand tokens, and the text to copy
-is right in front of the model.
+The quoting rule targets the same mistakes instead (decision 3). Phase 2 can compare wordings over many
+runs. If that isn't enough, the correction is in this branch's history, up to commit ff38699.
 
-**The model doesn't think before this answer.** Its thinking counts towards the 4,096-token output
-limit, and in the second live run the correction used all of it and had no text. The request sets
-`ReasoningEffort.None`, which reaches Ollama as `"think": false`; the context length and the output
-limit are still sent (checked on the request itself). Raising the limit instead would cost more time,
-with no promise that the thinking ends. The investigation and the first answer still think.
-
-The reply is read as a new record, `EvidenceCorrection(IReadOnlyList<Evidence> Evidence)`. Since the
-schema the model fills in only has evidence, the component, the category and the mechanism can't
-change: the saved diagnosis is the first answer with its `Evidence` replaced (a `with` expression).
-`CitationVerifier` checks the corrected list the same way.
-
-A correction that can't be read, or has no evidence, is not used: the first answer is saved as it
-was, and the record says why. The same goes when the model server fails during it: the run already has
-an answer, and grading uses its first check anyway. Ctrl+C still stops the run without a diagnosis.
-
-Why the whole list and not just the flagged pieces: merging replacements back by position breaks as
-soon as the model drops or adds one, and the second check covers every piece anyway.
-
-### 5. Grading uses the first check
-`RunResult.InventedEvidence` stays the first check's result, and `run.json` keeps it under
-`inventedEvidence`, the name Phase 2 will read. The correction gets its own entry:
-
-```json
-"correction": {
-  "firstEvidence": [ ... ],
-  "stillInvented": [ ... ],
-  "failure": "only there when the correction wasn't used",
-  "tokens": { "input": 4200, "output": 640 }
-}
-```
-
-`firstEvidence` is what the first check judged, since `diagnosis.json` now holds the corrected
-list. Comparing the two shows what happened to a flagged piece: its quote fixed, swapped for another
-line, or the piece left out. The counts alone don't tell these apart. There
-is no `correction` when nothing was flagged. The console prints both counts: "Invented evidence: 3 on
-the first check, 1 after the correction".
-
-### 6. Tests
+### 5. Tests
 `DiagnosisRunnerTests` scripts the model's replies with `ScriptedChatClient`:
-- a clean answer: no correction asked for (the script has no fourth reply, so an extra request would
-  fail);
 - a `no-fault` answer with `none`: saved; with another component: saved with `none`; `none` with a
   fault category: failed, answer kept;
-- a reworded quote, then a correction with the real lines: diagnosis saved with the corrected
-  evidence, `inventedEvidence` has it, `stillInvented` doesn't;
-- an invented figure, then a real line in its place: still in `inventedEvidence`;
-- a correction that isn't JSON, has no evidence, or fails with the model server: first answer saved,
-  failure recorded.
+- a made-up quote: diagnosis saved, with the quote under `inventedEvidence`.
 
-They also check the correction's request, a single message: it has the flagged quote, the reason and the
-cited output, but not the output of a refused call, and it turns the model's thinking off.
 `CitationVerifierTests` covers the check's rules: whole figures, what the model adds at the end, and calls
 without a result, some with quotes from the live runs. The existing tests lose their `confidence`.
 
-### 7. Docs
-- The README's "Diagnosing an incident" section: the `no-fault` answer, the correction, and that
-  `inventedEvidence` is the first check, the one that counts.
+### 6. Docs
+- The README's "Diagnosing an incident" section: the `no-fault` answer, and what
+  `inventedEvidence` lists.
 - `openspec/config.yaml`'s context: the diagnosis is component, category, mechanism and evidence;
-  "no invented evidence" is judged on the first check; agreement across runs stands in for confidence.
+  agreement across runs stands in for confidence.
 
 ## Risks
-- **The correction can turn an invented claim into a cited one.** The check only asks whether a quote
-  appears in the output. That's why grading uses the first check (decision 5); the claim itself is
-  left to Phase 2's judge.
-- **A correction costs one more model call:** a few thousand tokens in and a few hundred out (tens of
-  seconds at the 46 tokens a second measured on the 8 GB GPU), on runs that flagged anything, which so
-  far is every recorded run.
-- **A long correction could still fill the context,** if many different calls are cited wrongly: each
-  output is up to 6,000 characters. The runs so far had at most 7 pieces of evidence.
 - **`no-fault` may become the easy answer** on a real fault with weak signals. Phase 2 runs the faulty
   scenarios and the healthy lab side by side, so false alarms and missed faults are both counted.
 - **Old run records have a confidence.** Nothing reads them yet, and JSON reading ignores the extra
@@ -184,11 +129,10 @@ without a result, some with quotes from the live runs. The existing tests lose t
   Ollama's `format`, and Ollama constrains decoding to it: at every token, it only lets the model
   write what can still end as valid JSON for that schema. So removing a property removes it from the
   output, adding an enum value makes it writable, and a `[Description]` is an instruction the model
-  reads at the point it fills in the field. The correction asks for a second type,
-  `EvidenceCorrection`, so its schema has no component or category to write.
+  reads at the point it fills in the field.
 - **Conversation state.** The answering agent is a `ChatClientAgent` with no stored thread: each
   `RunAsync` sends the messages it's given, and the model sees nothing else. That is why the answer has
-  to be sent the whole investigation, and why the correction can leave it out.
+  to be sent the whole investigation.
 - **Reading JSON.** `JsonSerializerDefaults.Web` reads property names case-insensitively and skips
   properties the type doesn't have, so a model that still writes a confidence doesn't fail the run.
   An enum value off the list does, because `JsonStringEnumConverter` throws.
