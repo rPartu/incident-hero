@@ -47,6 +47,9 @@
   its spec requirement, tests and docs. The quoting rule asks for one field and its value, and rules out calls
   that answered ERROR or LIMIT. Verify: nothing in `src/`, `tests/`, the README or the main spec mentions
   a correction, and all four test projects pass.
+- [x] 2.9 Flag what the model adds after a copied piece again (part of 2.7), and tell the model not to add it
+  instead (decision 3). Verify: the code, its spec scenario and its tests are gone, and all four test projects
+  pass.
 
 ## 3. Verification
 

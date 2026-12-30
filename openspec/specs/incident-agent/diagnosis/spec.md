@@ -94,10 +94,6 @@ a line of its quote isn't in that call's output. A figure SHALL only match a who
 - **WHEN** a piece of evidence cites a call that doesn't exist, or quotes a figure that isn't in the cited call's output
 - **THEN** the run record lists it as invented, and the diagnosis is still saved
 
-#### Scenario: A copied piece that the model closed
-- **WHEN** a quote is a piece of the cited call's output followed by `]]`, `"}` or `...`
-- **THEN** the evidence is not flagged
-
 #### Scenario: Evidence from a query without a result
 - **WHEN** a piece of evidence cites a query that was refused past the limit, or that failed
 - **THEN** the evidence is flagged as invented, whatever it quotes

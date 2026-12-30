@@ -10,9 +10,6 @@ namespace IncidentHero.Agent.Diagnosis;
 // claim to any call.
 public static partial class CitationVerifier
 {
-    // What a model adds after a copied piece, as if to finish the JSON.
-    private const string AddedAtTheEnd = "]}\"`,.… ";
-
     public static IReadOnlyList<InventedEvidence> Find(IReadOnlyList<Evidence> evidence, RunRecorder recorder) =>
         [.. evidence
             .Select(piece => (piece, reason: Reason(piece, recorder)))
@@ -42,43 +39,17 @@ public static partial class CitationVerifier
     {
         var source = Normalise(output);
         return quote.Trim().TrimStart('"', '`')
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .All(line => ContainsUpToItsEnd(source, Normalise(line)));
-    }
-
-    // The line, or the line without some of the closing brackets, quotes, commas or dots at its end.
-    private static bool ContainsUpToItsEnd(string source, string line)
-    {
-        if (line.Length == 0 || Contains(source, line, wholeWord: false))
-        {
-            return true;
-        }
-        while (AddedAtTheEnd.Contains(line[^1], StringComparison.Ordinal))
-        {
-            line = line[..^1].TrimEnd();
-            // The value itself is gone, or only its opening quote is left: "data":[] and "type":"" say
-            // that there is none.
-            if ((line.EndsWith('"') ? line[..^1] : line) is "" or [.., '[' or '{' or ':'])
-            {
-                return false;
-            }
-            // The model closed the piece here, so its last word must end here too: "pay" isn't payments-api.
-            if (Contains(source, line, wholeWord: true))
-            {
-                return true;
-            }
-        }
-        return false;
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .All(line => Contains(source, Normalise(line)));
     }
 
     // A figure at either end of the line must be a whole figure in the output: 0.9 isn't in 0.95, nor
     // 13 in 13.5021, nor 9.3 in 9.3e-05, nor 5 in -5.
-    private static bool Contains(string source, string line, bool wholeWord)
+    private static bool Contains(string source, string line)
     {
         var before = IsPartOfFigure(line[0]) ? @"(?<!\d)(?<!\d\.)(?<!(^|\W|\de)-)" : "";
         var after = IsPartOfFigure(line[^1]) ? @"(?!\d|\.\d|e[-+]?\d)" : "";
-        var end = wholeWord && char.IsLetterOrDigit(line[^1]) ? @"(?![\w-])" : "";
-        return Regex.IsMatch(source, before + Regex.Escape(line) + after + end);
+        return Regex.IsMatch(source, before + Regex.Escape(line) + after);
     }
 
     private static bool IsPartOfFigure(char character) => char.IsAsciiDigit(character) || character == '.';

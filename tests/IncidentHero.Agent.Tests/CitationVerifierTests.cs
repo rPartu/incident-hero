@@ -45,25 +45,17 @@ public sealed class CitationVerifierTests
     public void A_figure_is_accepted_only_when_it_is_a_whole_figure_in_the_output(string quote, string output, bool accepted) =>
         Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
 
-    // The first five are from real runs, shortened.
+    // The first three are from real runs, shortened.
     [Theory]
-    [InlineData("\"values\":[[1798574400,\"0.0087\"]]\"", "\"values\":[[1798574400,\"0.0087\"],[1798574460,\"0.0097\"]]}", true)]
-    [InlineData("\"values\":[[1798574820,\"0.0352\"],...]\"}", "\"values\":[[1798574820,\"0.0352\"],[1798574850,\"0.0361\"]]}", true)]
-    [InlineData("[1798574820,\"0.0352\"],...,[1798575120,\"0.3759\"]", "[1798574820,\"0.0352\"],[1798574850,\"0.0361\"],[1798575120,\"0.3759\"]", false)]
-    [InlineData("\"values\":[[1798574610,20],[1798574640,20.0028]", "\"values\":[[1798574610,\"20\"],[1798574640,\"20.0028\"]]", false)]
-    [InlineData("\"totalLinesScanned\":209898,\"linesReturned\":0}", "\"linesReturned\":0,\"totalLinesScanned\":209898}", false)]
-    [InlineData("\"values\":[[1798574400,\"0.00\"]]", "\"values\":[[1798574400,\"0.0087\"]]", false)]
-    [InlineData("\"data\":[]}", "{\"data\":[],\"hints\":{}}", true)]
-    [InlineData("\"data\":[]", "{\"data\":[{\"metric\":{}}]}", false)]
-    [InlineData("\"exception_type\":\"\"", "\"exception_type\":\"TimeoutException\"", false)]
-    [InlineData("\"exception_type\":\"\"}", "\"exception_type\":\"TimeoutException\"", false)]
-    [InlineData("\"exception_type\":\"\"}", "{\"exception_type\":\"\",\"count\":1}", true)]
-    [InlineData("\"service_name\":\"pay\"}", "\"service_name\":\"payments-api\"", false)]
-    [InlineData("\"service_name\":\"payments\"}", "\"service_name\":\"payments-api\"", false)]
-    [InlineData("]}]}", "{\"data\":[{\"a\":[1]}]}", false)]
-    [InlineData("...", "{\"data\":[]}", false)]
-    public void Only_what_the_model_added_at_the_end_is_ignored(string quote, string output, bool accepted) =>
-        Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
+    [InlineData("\"values\":[[1798574400,\"0.0087\"]]}", "\"values\":[[1798574400,\"0.0087\"],[1798574460,\"0.0097\"]]}")]
+    [InlineData("[1798574820,\"0.0352\"],...,[1798575120,\"0.3759\"]", "[1798574820,\"0.0352\"],[1798574850,\"0.0361\"],[1798575120,\"0.3759\"]")]
+    [InlineData("\"totalLinesScanned\":209898,\"linesReturned\":0}", "\"linesReturned\":0,\"totalLinesScanned\":209898}")]
+    [InlineData("\"data\":[]", "{\"data\":[{\"metric\":{}}]}")]
+    public void A_quote_that_changes_the_output_is_flagged(string quote, string output) =>
+        Assert.Equal("quote not found in the call's output", Assert.Single(Verify("Q1", quote, output)).Reason);
+
+    [Fact]
+    public void An_empty_result_can_be_quoted() => Assert.Empty(Verify("Q1", "\"data\":[]", "{\"data\":[],\"hints\":{}}"));
 
     [Theory]
     [InlineData("limit", "the call was refused, so it has no result")]

@@ -25,8 +25,7 @@ investigates:
 - **Exact quotes:** the answer request says what an exact quote is (an unbroken piece of the
   output, copied character for character, not a sentence about it), short, and from a query that returned a result.
 - **The check itself changes,** after what the live runs showed. A figure only matches a whole figure
-  (`0.9` isn't in `0.95`), closing brackets, quotes, commas and dots that the model adds after a copied
-  piece are ignored, and evidence from a refused or failed query is always flagged. It is done now
+  (`0.9` isn't in `0.95`), and evidence from a refused or failed query is always flagged. It is done now
   because the check decides what counts as invented, so changing it later would make runs hard to compare.
 
 ## Out of scope
@@ -55,8 +54,7 @@ None.
 
 ### Modified Capabilities
 - `incident-agent/diagnosis`: the structured diagnosis loses its confidence and gains the `no-fault`
-  category. What counts as an exact quote gets stricter about figures and calls without a result,
-  and ignores what the model adds after a copied piece.
+  category. What counts as an exact quote gets stricter about figures and calls without a result.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,

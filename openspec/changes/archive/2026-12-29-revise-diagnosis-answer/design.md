@@ -57,31 +57,29 @@ asks for at least one piece (`minItems`), and the instructions say what shows a 
 
 ### 3. What an exact quote is, said where the model reads it
 Since the move to Grafana's MCP server, a result is one line of compact JSON of up to 6,000 characters
-(captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one short
-unbroken piece of the output, character for character: one field and its value, not a whole
-object, and never more than 200 characters; don't reword it, don't leave anything out of the middle, don't
-round or shorten a number, and don't join separate pieces, but put each on its own line; and never cite a
-call that answered ERROR or LIMIT.
+(captured from a lab in group 2), so a quote can't be a whole line. The rule is: copy one short unbroken
+piece of the output, character for character: one field and its value, not a whole object, and never
+more than 200 characters; don't reword it, don't leave anything out of the middle, don't add brackets or
+quotes to close it, don't round or shorten a number, and don't join separate pieces, but put each on its
+own line; and never cite a call that answered ERROR or LIMIT.
 
 The first wording only said "at most 200 characters". In the second live run the model took whole
 results and shortened them to fit, so the rule now asks for the short part and shows one. The example's
 number (`"totalLinesScanned":1234`) is made up, so a model that copies the example is flagged.
 
 `CitationVerifier` checks that, and gets stricter in one way: a line that starts or ends with a figure
-must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`,
-`9.3` in `9.3e-05` and `5` in `-5`. A rounded number, or one cut off by the
-200-character limit, is now flagged. A real figure used for the wrong thing still passes: that is for Phase
-2's judge. It is done now because the check decides what counts as invented, so changing it later would
-make runs hard to compare.
+must match a whole figure. It used to look for the text anywhere, so `0.9` was found in `0.95`, `9.3` in
+`9.3e-05` and `5` in `-5`. A rounded number, or one cut off by the 200-character limit, is now flagged.
+A real figure used for the wrong thing still passes: that is for Phase 2's judge. It is done now because
+the check decides what counts as invented, so changing it later would make runs hard to compare.
 
-Two more rules came from the last three live runs, for the same reason:
-- **What the model adds after a copied piece is ignored:** closing brackets, quotes, commas and dots. It
-  copied the right text and then finished the JSON, which was 7 of the 11 quotes still flagged. They are
-  dropped one at a time until the piece matches. Dropping stops before it would empty a value, because
-  `"data":[]` says that nothing was found, and the last word or figure must end where the model closed it.
-  Anything changed in the middle is still flagged. What this can hide is that a list went on.
-- **A refused or failed call can't be cited.** A run quoted "LIMIT: this run's 15 queries are used up" as
-  evidence that there were no slow traces, and the text was there.
+One more rule came from the last three live runs: a refused or failed call can't be cited. A run quoted
+"LIMIT: this run's 15 queries are used up" as evidence that there were no slow traces, and the text was
+there.
+
+What the model adds after a copied piece, such as `]}`, gets the quote flagged. A version that ignored it was
+removed: it was about 30 lines, and made a difference to 4 of the 24 recorded quotes, all of them whole
+objects or shortened lists, which the rule now tells the model not to quote.
 
 The rule is one constant, `AnswererPrompt.QuoteRule`, used in the three places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
@@ -107,7 +105,7 @@ runs. If that isn't enough, the correction is in this branch's history, up to co
   fault category: failed, answer kept;
 - a made-up quote: diagnosis saved, with the quote under `inventedEvidence`.
 
-`CitationVerifierTests` covers the check's rules: whole figures, what the model adds at the end, and calls
+`CitationVerifierTests` covers the check's rules: whole figures, changed quotes, and calls
 without a result, some with quotes from the live runs. The existing tests lose their `confidence`.
 
 ### 6. Docs

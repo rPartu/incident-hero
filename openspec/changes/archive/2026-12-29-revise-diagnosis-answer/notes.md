@@ -132,3 +132,11 @@ agent tests against a real lab failed the first time, with a broken connection t
 once before, and passed when run again on the same build. Their setup only waits for the server's container to
 be running, not for the server to accept connections. Fixed next: the container has a health check on
 `/healthz`, and the setup waits until it is healthy. The lab tests then passed three times in a row.
+
+## Closing punctuation flagged again (2026-12-30)
+
+Also from the review: the check no longer ignores brackets, quotes or `...` that the model adds after a copied
+piece. The quoting rule tells the model not to add them. On the recorded runs, whose prompt didn't say so, that
+flags 13 of 13 quotes in runs 4 to 6 instead of 9; runs 2 and 3 don't change. No live run has been made with
+the new wording. Build, format
+and all 113 tests pass: harness 36, agent 58, integration 15, scenario regression 4.
