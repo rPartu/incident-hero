@@ -1,10 +1,11 @@
 ## ADDED Requirements
 
 ### Requirement: A lab with nothing wrong can be diagnosed as such
-The fixed list of categories SHALL include `no-fault`, for telemetry that shows nothing wrong in the
-incident window compared with the baseline. A `no-fault` diagnosis SHALL name the component `none`,
+The fixed list of categories SHALL include `no-fault`, for telemetry that shows a healthy system in the
+incident window, not only one that matches the baseline. A `no-fault` diagnosis SHALL name the component `none`,
 and SHALL rest on evidence like any other: the quotes that show the lab is healthy. The agent's
-instructions SHALL say when to give it, and that a single unusual data point is not an incident.
+instructions SHALL say when to give it, that errors or slowness which the baseline shows too are still a
+fault, and that a single unusual data point is not an incident.
 
 #### Scenario: A healthy lab
 - **WHEN** the model answers `no-fault`, with the component `none` and evidence from the run's calls

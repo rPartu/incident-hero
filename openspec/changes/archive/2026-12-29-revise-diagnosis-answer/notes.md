@@ -160,3 +160,20 @@ and all 113 tests pass: harness 36, agent 58, integration 15, scenario regressio
 - **All three say that latency was stable, and none measured it.** Run 7 left `le` out of its p95 queries, which
   returned nothing; run 8 asked after its queries were used up; run 9 didn't ask. The answers are right
   because the lab was healthy. The same investigation could miss a fault that only shows in latency.
+
+## Two runs on provider-timeouts (2026-12-30, commit 4d6a5e2)
+
+`diagnose --window 5m` twice, started at 14:46 and 14:50 UTC, with the fault triggered at about 14:36.
+
+| Run | Answer | Flagged | |
+| --- | --- | --- | --- |
+| 10 | `payments-api`, `dependency-failing` | 1 of 1 | Right component, wrong category, as in the earlier runs |
+| 11 | `none`, `no-fault` | 5 of 8 | Wrong: most payments were failing |
+
+- **The baselines weren't healthy.** The fault was already on for all of run 11's baseline and nearly all of run
+  10's. With a 5-minute window, the agent has to run within about 5 minutes of the trigger.
+- **The prompt made run 11 worse.** It saw the 502s, the 10 s p95 and the open circuit breaker, and called them
+  expected because the baseline had them too. `no-fault` was defined as no difference from the baseline.
+
+So `no-fault` now means a healthy system, and failures that the baseline shows too are still a fault. Only the
+prompt and its descriptions changed. No live run has been made with this wording.

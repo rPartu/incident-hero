@@ -50,6 +50,8 @@
 - [x] 2.9 Flag what the model adds after a copied piece again (part of 2.7), and tell the model not to add it
   instead (decision 3). Verify: the code, its spec scenario and its tests are gone, and all four test projects
   pass.
+- [x] 2.10 After the runs on `provider-timeouts`: define `no-fault` as a healthy system, not one that matches
+  its baseline, in the category list, the instructions and the answer request (decision 2).
 
 ## 3. Verification
 

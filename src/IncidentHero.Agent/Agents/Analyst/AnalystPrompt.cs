@@ -4,7 +4,7 @@ namespace IncidentHero.Agent.Agents.Analyst;
 // Evidence reach it too, as part of the JSON schema it fills in.
 public static class AnalystPrompt
 {
-    public const string Request = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence, each piece citing a call ID and quoting its output. If nothing is wrong, the component is none and the category is no-fault, and the evidence is the results that show the system is healthy. For each quote: " + QuoteRule;
+    public const string Request = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence, each piece citing a call ID and quoting its output. If the system is healthy, not just the same as in the baseline, the component is none and the category is no-fault, and the evidence is the results that show the system is healthy. For each quote: " + QuoteRule;
 
     // How to quote, wherever a model is told: here, in the investigator's instructions and in Evidence's
     // schema. Results are one long line of JSON, so a quote is a piece of a line. CitationVerifier checks

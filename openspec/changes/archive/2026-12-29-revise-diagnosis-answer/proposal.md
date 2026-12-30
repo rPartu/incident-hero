@@ -20,7 +20,7 @@ investigates:
 - **A "no fault" answer:** a new category, `no-fault`, for a lab where the telemetry shows nothing
   wrong, with the component `none`. It still needs evidence: the quotes that show the lab is healthy,
   such as an error rate of 0 or latency that matches the baseline. The instructions say to give it
-  when nothing changed between the baseline and the window, and that a single unusual point is not an
+  only when the system is healthy, not just the same as in the baseline, and that a single unusual point is not an
   incident.
 - **Exact quotes:** the answer request says what an exact quote is (an unbroken piece of the
   output, copied character for character, not a sentence about it), short, and from a query that returned a result.

@@ -25,8 +25,8 @@ times, and how often the runs agree is a measured confidence. A field kept "for 
 filled in by the model on every run and read as if it meant something.
 
 ### 2. `no-fault` is a category, and `none` a component
-A new value, `Category.NoFault` (`no-fault` in JSON), with one line in the list: "nothing in the window
-differs from the baseline in a way that harms requests". The component's description adds `none`, for
+A new value, `Category.NoFault` (`no-fault` in JSON), with one line in the list: the system is
+healthy, so requests succeed, at normal latency, without repeated errors. The component's description adds `none`, for
 when nothing is at fault.
 
 After the answer is read, `DiagnosisRunner` checks that the two go together:
@@ -45,8 +45,10 @@ The simpler options don't work as well:
   so the option has to be there.
 
 The instructions get two lines. Under "How to investigate", the last step becomes: stop when the evidence
-points at one component and one category, or, when nothing changed between the baseline and the
-window (rates, errors, latency), answer `no-fault`. A new step before it adds that one point out of line with
+points at one component and one category, or, only when requests succeed at normal latency without repeated
+errors, answer `no-fault`. Before that, a step says that the baseline may not be healthy, so failures it
+shows too are still a fault. The first wording compared the window only with the baseline, and a run that
+started its baseline after the fault answered `no-fault` with most payments failing. A new step before it adds that one point out of line with
 its neighbours is noise, not an incident: look for a change that lasts, or that shows in more than one
 signal. Neither names a fault. The opening line, the task and the answer request also say that nothing
 may be wrong: they used to tell the model to find a fault.

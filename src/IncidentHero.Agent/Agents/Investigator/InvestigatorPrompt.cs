@@ -57,8 +57,10 @@ public static class InvestigatorPrompt
            or is it reacting to something else?
         4. One point out of line with its neighbours is noise, not an incident. Look for a change that lasts,
            or that shows in more than one signal.
-        5. Stop when the evidence points at one component and one category. If requests succeed, and rates,
-           errors and latency match the baseline, nothing is wrong: the category is no-fault and the
+        5. The baseline may not be healthy: an incident can start before it. Failing requests,
+           requests that take seconds and repeated errors are a fault, even if the baseline shows the same.
+        6. Stop when the evidence points at one component and one category. Only if requests succeed, at
+           normal latency and without repeated errors, is nothing wrong: the category is no-fault and the
            component is none.
 
         ## Categories
