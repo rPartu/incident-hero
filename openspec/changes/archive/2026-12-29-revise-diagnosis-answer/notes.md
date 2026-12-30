@@ -177,3 +177,16 @@ and all 113 tests pass: harness 36, agent 58, integration 15, scenario regressio
 
 So `no-fault` now means a healthy system, and failures that the baseline shows too are still a fault. Only the
 prompt and its descriptions changed. No live run has been made with this wording.
+
+## Two more runs on provider-timeouts (2026-12-30, commit f9130f1)
+
+Run 12, with the first new wording and the fault in both periods, answered `none`, `no-fault` again, with 5 of 5
+quotes flagged. It had measured the 502s and the 10 s p95, and gave as its reason that nothing had changed since
+the baseline. It used up its queries and wrote no findings, so only the answer request was left to correct it.
+
+Run 13, with the same wording, answered `payments-api`, `dependency-failing`: the right component and the wrong
+category, with 5 of 6 quotes flagged, 3 of them cited to refused queries. So that wording got the component
+right in 1 of 2 runs.
+
+The instructions now judge the window on its own first, and use the baseline only to see when a problem started.
+The answer request says the same. No live run has been made with this wording.

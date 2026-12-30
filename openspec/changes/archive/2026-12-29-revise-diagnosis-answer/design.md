@@ -46,10 +46,11 @@ The simpler options don't work as well:
 
 The instructions get two lines. Under "How to investigate", the last step becomes: stop when the evidence
 points at one component and one category, or, only when requests succeed at normal latency without repeated
-errors, answer `no-fault`. Before that, a step says that the baseline may not be healthy, so failures it
-shows too are still a fault. The first wording compared the window only with the baseline, and a run that
+errors, answer `no-fault`. The first steps judge the window on its own and use the baseline only to
+see when a problem started, and the answer request repeats it, because an investigation that runs out of
+queries may leave no findings. The first wording compared the window only with the baseline, and a run that
 started its baseline after the fault answered `no-fault` with most payments failing. A new step before it adds that one point out of line with
-its neighbours is noise, not an incident: look for a change that lasts, or that shows in more than one
+its neighbours is noise, not an incident: look for a problem that lasts, or that shows in more than one
 signal. Neither names a fault. The opening line, the task and the answer request also say that nothing
 may be wrong: they used to tell the model to find a fault.
 

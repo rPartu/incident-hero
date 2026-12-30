@@ -52,6 +52,8 @@
   pass.
 - [x] 2.10 After the runs on `provider-timeouts`: define `no-fault` as a healthy system, not one that matches
   its baseline, in the category list, the instructions and the answer request (decision 2).
+- [x] 2.11 After two more runs there: judge the window on its own first, and use the baseline only to see when a
+  problem started, in the instructions and the answer request (decision 2).
 
 ## 3. Verification
 
