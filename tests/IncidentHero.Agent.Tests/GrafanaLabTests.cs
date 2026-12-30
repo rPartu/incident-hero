@@ -6,6 +6,7 @@ using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
 using Microsoft.Extensions.AI;
+using ModelContextProtocol.Client;
 
 namespace IncidentHero.Agent.Tests;
 
@@ -24,7 +25,7 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
 
         private DistributedApplication _app = null!;
 
-        public GrafanaTools Grafana { get; private set; } = null!;
+        public GrafanaMcp Grafana { get; private set; } = null!;
 
         public async ValueTask InitializeAsync()
         {
@@ -37,7 +38,8 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
 
             // The window ends a little ahead, so telemetry that lands while a test waits is inside it.
             var window = IncidentWindow.Ending(DateTimeOffset.UtcNow.AddMinutes(5), TimeSpan.FromMinutes(15));
-            Grafana = await GrafanaTools.ConnectAsync(new Uri(_app.GetEndpoint("grafana-mcp", "mcp"), "/mcp"), window, TestContext.Current.CancellationToken);
+            var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = new Uri(_app.GetEndpoint("grafana-mcp", "mcp"), "/mcp") });
+            Grafana = await GrafanaMcp.ConnectAsync(transport, window, TestContext.Current.CancellationToken);
 
             using var payments = _app.CreateHttpClient("payments-api");
             for (var i = 0; i < 5; i++)
@@ -80,7 +82,7 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
     // Grafana can still be starting, since the lab only waits for the services.
     private async Task<string> UntilFoundAsync(string name, string argument, string value, string expected)
     {
-        var tool = new RecordedTool(lab.Grafana.Tools.Single(tool => tool.Function.Name == name), new RunRecorder(), maxCalls: 1000);
+        var tool = new InvestigatorTool(lab.Grafana.Tools.Single(tool => tool.Function.Name == name), new RunRecorder(), maxCalls: 1000);
         var waited = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {

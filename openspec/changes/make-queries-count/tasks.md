@@ -7,11 +7,11 @@
   without a diagnosis, and it is what `Program` prints today.
 - [x] 1.2 Move the rules of a diagnosis from `DiagnosisRunner` to `Diagnosis.Check()` (decision 1). Verify: the tests in
   `DiagnosisRunnerTests` pass unchanged.
-- [ ] 1.3 Rename `GrafanaTools` to `GrafanaMcp`, `QueryTool` to `GrafanaTool` and `RecordedTool` to `InvestigatorTool`, list the tools the agent gets
-  under that name, and call the server with the MCP client's `CallAsync` (decision 1). The tests get an in-memory MCP
+- [x] 1.3 Rename `GrafanaTools` to `GrafanaMcp`, `QueryTool` to `GrafanaTool` and `RecordedTool` to `InvestigatorTool`, list the tools the agent gets
+  in `NeededTools`, and call the server with the MCP client's `CallAsync` (decision 1). The tests get an in-memory MCP
   server in `Support/`. Verify: the agent's tests pass, those against a real lab included, no old name is left in
   `src/`, `tests/` or the README, and `Read` no longer tells result types apart.
-- [ ] 1.4 Stop with the tool's name and the server's address when the server doesn't offer a tool the agent needs.
+- [x] 1.4 Stop with the tool's name and the server's address when the server doesn't offer a tool the agent needs.
   Verify: a test connects to an in-memory server without `query_loki_logs` and finds that name in the message.
 
 ## 2. Queries that work

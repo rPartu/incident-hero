@@ -12,10 +12,10 @@ public static class InvestigatorAgent
 {
     public const string Name = "investigator";
 
-    public static AIAgent Create(IChatClient model, InvestigatorOptions options, IReadOnlyList<QueryTool> queryTools, RunRecorder recorder)
+    public static AIAgent Create(IChatClient model, InvestigatorOptions options, IReadOnlyList<GrafanaTool> grafanaTools, RunRecorder recorder)
     {
         var chatOptions = ModelSettings.ChatOptions(options);
-        chatOptions.Tools = [.. queryTools.Select(tool => new RecordedTool(tool, recorder, options.MaxToolCalls))];
+        chatOptions.Tools = [.. grafanaTools.Select(tool => new InvestigatorTool(tool, recorder, options.MaxToolCalls))];
 
         // The function-invoking client runs the tool calls the model asks for and sends the results
         // back. Built here, rather than left to the agent's defaults, to bound the loop: the tools

@@ -25,14 +25,14 @@ public sealed class DiagnosisRunnerTests
             ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
             ScriptedChatClient.Text(answer));
-        var queryPrometheus = AIFunctionFactory.Create((string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""", "query_prometheus");
+        var queryPrometheus = await InMemoryMcpServer.ToolAsync("query_prometheus", (string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""");
         var services = new ServiceCollection()
             .Configure<AgentOptions>(options =>
             {
                 options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
                 options.Analyst = new() { Model = "second:8b", ContextLength = 2000 };
             })
-            .AddIncidentAgent([new QueryTool(queryPrometheus, new Dictionary<string, object?>())])
+            .AddIncidentAgent([new GrafanaTool(queryPrometheus, new Dictionary<string, object?>())])
             // The scripted model in place of Ollama.
             .AddSingleton<IChatClient>(model);
         using var provider = services.BuildServiceProvider();

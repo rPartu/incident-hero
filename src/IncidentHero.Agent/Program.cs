@@ -17,6 +17,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using OllamaSharp.Models.Exceptions;
 
 var startedAt = DateTimeOffset.UtcNow;
@@ -49,11 +50,21 @@ Console.WriteLine($"Analyst:      {options.Analyst.Model} (context {options.Anal
 Console.WriteLine($"Incident:     {window}");
 Console.WriteLine($"Baseline:     {window.Baseline}");
 
-await using var grafana = await ConnectToGrafanaAsync();
-if (grafana is null)
+GrafanaMcp grafana;
+try
+{
+    var transport = new HttpClientTransport(new HttpClientTransportOptions { Endpoint = options.Grafana.McpEndpoint });
+    grafana = await GrafanaMcp.ConnectAsync(transport, window, cancel.Token);
+}
+catch (Exception ex) when (ex is HttpRequestException or TimeoutException or McpException)
 {
     return Fail($"Grafana's MCP server at {options.Grafana.McpEndpoint} can't be reached.\nIs the lab running? See the README.");
 }
+catch (NotSupportedException ex)
+{
+    return Fail($"Grafana's MCP server at {options.Grafana.McpEndpoint} can't be used: {ex.Message}.");
+}
+await using var connection = grafana;
 
 builder.Services.Configure<AgentOptions>(settings);
 builder.Services.AddIncidentAgent(grafana.Tools);
@@ -80,18 +91,6 @@ catch (OperationCanceledException) when (cancel.IsCancellationRequested)
 var folder = RunWriter.Write(repoRoot, startedAt, options, window, result, recorder);
 ConsoleReport.Write(Console.Out, result, recorder, folder);
 return result.Diagnosis is null ? 2 : 0;
-
-async Task<GrafanaTools?> ConnectToGrafanaAsync()
-{
-    try
-    {
-        return await GrafanaTools.ConnectAsync(options.Grafana.McpEndpoint, window, cancel.Token);
-    }
-    catch (Exception ex) when (ex is HttpRequestException or TimeoutException or McpException)
-    {
-        return null;
-    }
-}
 
 static string? FindRepoRoot(string folder)
 {

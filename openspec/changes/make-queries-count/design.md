@@ -48,7 +48,7 @@ It changes no behaviour except the missing tool's message, so the live runs befo
   connection too. `QueryTool` becomes `GrafanaTool`, one of the server's tools. `RecordedTool` becomes
   `InvestigatorTool`, that tool as given to the investigator: numbered, limited and recorded. It works like middleware,
   but it stays a tool, because it also decides what schema the model sees.
-- **The tools the agent gets** become a list with that name, each with its default arguments. Today they are the
+- **The tools the agent gets** become `NeededTools`, each with its default arguments. Today they are the
   keys of a method called `DefaultArguments`. A tool the server doesn't offer stops the run with its name.
 - **`GrafanaTool` calls the server with the MCP client's own `CallAsync`,** which always returns the same result type.
   The general `InvokeAsync` returns text for some results and JSON for others, and `Read` has to tell them apart.
