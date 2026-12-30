@@ -15,6 +15,8 @@ public sealed class InvestigatorTool(GrafanaTool tool, RunRecorder recorder, int
     // So a call's arguments fit on one line of the console.
     private static readonly JsonSerializerOptions OneLine = new(RunWriter.Json) { WriteIndented = false };
 
+    public override JsonElement JsonSchema { get; } = tool.JsonSchema;
+
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();

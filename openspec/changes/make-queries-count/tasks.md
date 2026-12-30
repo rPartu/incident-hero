@@ -16,7 +16,7 @@
 
 ## 2. Queries that work
 
-- [ ] 2.1 Offer every time range as `start` and `end` (decision 2): `GrafanaTool` finds the server's two names in the
+- [x] 2.1 Offer every time range as `start` and `end` (decision 2): `GrafanaTool` finds the server's two names in the
   tool's schema and replaces them in the schema, the call and the result, and `InvestigatorTool` offers that schema.
   Verify with tests in `GrafanaToolTests` and `InvestigatorToolTests`:
   - the offered schema has `start` and `end`, also where a description mentions them, and not the server's names;
@@ -24,10 +24,10 @@
   - a time given under the server's own name is used, and the default doesn't replace it;
   - the server's error lists `start` and `end` as the valid arguments;
   - a tool that already uses `start` and `end`, and one without a time range, are left as they are.
-- [ ] 2.2 Update the instructions (decision 5): a full filtered metrics query in place of the sentence about where
+- [x] 2.2 Update the instructions (decision 5): a full filtered metrics query in place of the sentence about where
   filters go, and `start` and `end` named in the baseline line. Verify: the prompt has no other name for the time
   range, and the filtered query is the one that 2.3 runs.
-- [ ] 2.3 Extend `GrafanaLabTests` for the real MCP server. Verify, with Docker running:
+- [x] 2.3 Extend `GrafanaLabTests` for the real MCP server. Verify, with Docker running:
   - every tool offered to the model that takes a time range takes `start` and `end`, and no schema has `startTime`,
     `endTime`, `startRfc3339` or `endRfc3339`;
   - the same `start` and `end` work on the metrics, log and trace search tools;

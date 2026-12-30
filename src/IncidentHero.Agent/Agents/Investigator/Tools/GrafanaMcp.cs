@@ -46,9 +46,9 @@ public sealed class GrafanaMcp : IAsyncDisposable
         var step = Math.Max(15, (int)window.Length.TotalSeconds / PointsPerSeries);
         return new()
         {
-            ["query_prometheus"] = new() { ["queryType"] = "range", ["startTime"] = start, ["endTime"] = end, ["stepSeconds"] = step },
+            ["query_prometheus"] = new() { ["queryType"] = "range", ["start"] = start, ["end"] = end, ["stepSeconds"] = step },
             ["list_prometheus_metric_names"] = new() { ["limit"] = 50 },
-            ["query_loki_logs"] = new() { ["startRfc3339"] = start, ["endRfc3339"] = end, ["stepSeconds"] = step, ["limit"] = 10, ["format"] = "compact" },
+            ["query_loki_logs"] = new() { ["start"] = start, ["end"] = end, ["stepSeconds"] = step, ["limit"] = 10, ["format"] = "compact" },
             ["search_tempo_traces"] = new() { ["start"] = start, ["end"] = end, ["limit"] = 5 },
             ["get_tempo_trace"] = [],
         };

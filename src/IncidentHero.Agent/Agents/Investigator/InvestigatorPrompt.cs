@@ -9,6 +9,10 @@ namespace IncidentHero.Agent.Agents.Investigator;
 // here names a defect or a fix.
 public static class InvestigatorPrompt
 {
+    // An example with a label filter: the model copies the examples, and puts a filter in the wrong place
+    // when none shows one.
+    public const string OneServiceQuery = """sum by (http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count{service_name="payments-api"}[1m]))""";
+
     public static string Instructions(IncidentWindow window) => $$"""
         You are an on-call engineer investigating a possible incident in a small payments system. Find the
         one component at fault and the category of fault, or that nothing is wrong, with evidence from the
@@ -24,17 +28,17 @@ public static class InvestigatorPrompt
         - ledger-api stores entries in PostgreSQL.
 
         ## The window
-        - Incident window: {{window}}. Queries cover this range unless you give a start and an end.
+        - Incident window: {{window}}. Queries cover this range unless you give start and end.
         - Baseline: {{window.Baseline}}, the same length just before it. To see whether a problem
-          was already there, run the same query again with these two times as its start and end.
+          was already there, run the same query again with these two times as start and end.
 
         ## How to query
         Every service has the label service_name in logs and metrics, and resource.service.name in traces.
         - Metrics (query_prometheus, PromQL). Request rate by route and status, and p95 latency, per service:
           sum by (service_name, http_route, http_response_status_code) (rate(http_server_request_duration_seconds_count[1m]))
           histogram_quantile(0.95, sum by (le, service_name) (rate(http_server_request_duration_seconds_bucket[1m])))
-          histogram_quantile returns nothing if le isn't in the sum by. Label filters go inside the metric's
-          braces, before the range: rate(some_metric_count{service_name="payments-api"}[1m]).
+          histogram_quantile returns nothing if le isn't in the sum by. The requests of one service:
+          {{OneServiceQuery}}
           To find other metrics, call list_prometheus_metric_names with a regex such as "http.*|db.*".
         - Logs (query_loki_logs, LogQL). Start by counting errors and warnings by message, with queryType "instant":
           sum by (service_name, detected_level, _OriginalFormat_, exception_type) (count_over_time({service_name=~".+"} | detected_level=~"error|warn" [{{(int)window.Length.TotalMinutes}}m]))

@@ -19,6 +19,18 @@ public sealed class InvestigatorToolTests
     }
 
     [Fact]
+    public async Task The_model_sees_and_the_record_keeps_start_and_end()
+    {
+        var tool = new GrafanaTool(await InMemoryMcpServer.ToolAsync("query", (string startTime) => startTime), new Dictionary<string, object?> { ["start"] = "10:00" });
+        var offered = new InvestigatorTool(tool, _recorder, maxCalls: 1);
+
+        await offered.InvokeAsync([], TestContext.Current.CancellationToken);
+
+        Assert.Equal(["start"], offered.JsonSchema.GetProperty("properties").EnumerateObject().Select(property => property.Name));
+        Assert.Equal("""{"start":"10:00"}""", Assert.Single(_recorder.Calls).Arguments.GetRawText());
+    }
+
+    [Fact]
     public async Task A_call_past_the_limit_is_refused_without_running()
     {
         var ran = false;
