@@ -24,8 +24,6 @@ agent decides with less than it could have seen:
   explains where label filters go.
 - **The investigation always ends with findings.** Once the queries are used up, the agent is asked to
   write its findings and can't ask for more queries.
-- **The analyst answers without thinking,** so its output limit goes to the answer. The investigator still
-  thinks.
 
 ## Out of scope
 - **A higher query limit or a longer context.** First see what 15 working queries give. The largest
@@ -36,11 +34,12 @@ agent decides with less than it could have seen:
 - **Offering the model all 20 of the server's tools.** Their descriptions take about 28,000 characters on every
   turn, against 8,700 for the five it gets, and more similar tools are easier to mix up.
 - **Different investigation steps, categories or models.**
+- **An analyst that answers without thinking,** which would have kept its output limit for the answer. It was built
+  and dropped: in the first live runs every quote was wrong. So a run can still end without an answer.
 
 ## Headline claim
 It moves "names the correct root cause in X% of runs". More of each run's queries return something, the
-analyst gets findings to work from, and fewer runs are lost without an answer. It doesn't promise a
-higher score: Phase 2 measures that.
+analyst gets findings to work from. It doesn't promise a higher score: Phase 2 measures that.
 
 ## Capabilities
 
@@ -50,15 +49,14 @@ None.
 ### Modified Capabilities
 - `incident-agent/telemetry-tools`: every tool takes its time range under the same two names, and the
   instructions show a filtered metrics query. A tool that the server doesn't offer is reported by name.
-- `incident-agent/diagnosis`: an investigation that uses up its queries still ends with written findings,
-  and the analyst answers without thinking.
+- `incident-agent/diagnosis`: an investigation that uses up its queries still ends with written findings.
 
 ## Impact
-- **Code:** `src/IncidentHero.Agent/Agents/`: the investigator's tools, prompt and agent, and the analyst's
-  settings. The tidy-up also touches `Program.cs`, `Runs/` and `Analysis/`.
+- **Code:** `src/IncidentHero.Agent/Agents/`: the investigator's tools, prompt and agent.
+  The tidy-up also touches `Program.cs`, `Runs/` and `Analysis/`.
 - **Run records:** `run.json` keeps its format. Its recorded time arguments are named `start` and `end`.
-- **Tests:** `tests/IncidentHero.Agent.Tests`: the names each tool offers, a scripted model that keeps
-  asking for queries, and what is sent to the model server for the analyst.
+- **Tests:** `tests/IncidentHero.Agent.Tests`: the names each tool offers, and a scripted model that keeps
+  asking for queries.
 - **No new packages**, and no change to the lab, the MCP server or the scenarios.
 
 ## Check
@@ -66,5 +64,4 @@ None.
 2. Run `diagnose --window 5m` three times on a healthy lab and three times on `provider-timeouts`, with the configured
    model. Every run has findings and an answer, and no query fails because of a time argument's name.
 3. Compare with the 18 runs above and note the share of failed queries, the answers and the flagged quotes.
-   They are noted, not required: six runs are too few to prove a change in accuracy. If the answers look
-   worse without thinking, that part is dropped.
+   They are noted, not required: six runs are too few to prove a change in accuracy.

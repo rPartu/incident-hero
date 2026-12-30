@@ -18,11 +18,3 @@ The findings SHALL be given to the agent that answers, and kept in the run recor
 #### Scenario: Several queries at once
 - **WHEN** the agent asks for more queries in one turn than it has left
 - **THEN** those past the limit are refused and recorded as such, and the agent is then asked for its findings
-
-### Requirement: The structured answer is given without thinking
-The agent that gives the structured answer SHALL ask the model not to think first, so that its output
-limit goes to the answer. The agent that investigates SHALL still let the model think.
-
-#### Scenario: The requests of one run
-- **WHEN** a diagnosis runs
-- **THEN** the request for the structured answer turns the model's thinking off, and the investigation's requests don't

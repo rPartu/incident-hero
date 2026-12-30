@@ -43,7 +43,7 @@
   - a model that stops with queries left is never asked;
   - several queries in one turn that pass the limit are refused and recorded, then the findings are asked for;
   - a model that asks for a query even then is refused, and asked again until the loop's limit.
-- [x] 3.2 Turn the analyst's thinking off (decision 4). Verify: a test shows that only the request for the structured
+- [x] 3.2 (Undone after the first live runs, see `notes.md`.) Turn the analyst's thinking off (decision 4). Verify: a test shows that only the request for the structured
   answer has the reasoning effort `None`, and one that uses the real OllamaSharp client finds `"think":false` in the
   body it sends.
 

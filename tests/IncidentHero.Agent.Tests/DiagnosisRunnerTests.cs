@@ -128,14 +128,6 @@ public sealed class DiagnosisRunnerTests
     }
 
     [Fact]
-    public async Task Only_the_analyst_answers_without_thinking()
-    {
-        var (_, _, model) = await RunAsync(Answer("none", "no-fault"));
-
-        Assert.Equal([null, null, ReasoningEffort.None], model.Requests.Select(request => request.Options?.Reasoning?.Effort));
-    }
-
-    [Fact]
     public async Task An_answer_with_a_category_off_the_list_fails_and_keeps_the_raw_answer()
     {
         const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [] }""";

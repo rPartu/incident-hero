@@ -11,17 +11,11 @@ public static class AnalystAgent
 {
     public const string Name = "analyst";
 
-    public static AIAgent Create(IChatClient model, ModelOptions options)
-    {
-        var chatOptions = ModelSettings.ChatOptions(options);
-        // No thinking: it counts towards the output limit, and can use it up before the answer starts.
-        chatOptions.Reasoning = new ReasoningOptions { Effort = ReasoningEffort.None };
-
-        return new ChatClientAgent(model, new ChatClientAgentOptions
+    public static AIAgent Create(IChatClient model, ModelOptions options) =>
+        new ChatClientAgent(model, new ChatClientAgentOptions
         {
             Name = Name,
-            ChatOptions = chatOptions,
+            ChatOptions = ModelSettings.ChatOptions(options),
             UseProvidedChatClientAsIs = true,
         });
-    }
 }

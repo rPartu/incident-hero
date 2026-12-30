@@ -96,16 +96,15 @@ Alternatives:
   needed as well.
 - **Tell the model how many queries it has left.** It may help it plan, but it doesn't guarantee findings.
 
-### 4. The analyst's reasoning effort is `None`
-`AnalystAgent` sets `ChatOptions.Reasoning` to `ReasoningEffort.None`. OllamaSharp sends that as
-`"think": false`, checked on the request itself. The investigator sets nothing, so its model thinks by
-default, as now.
+### 4. The analyst keeps thinking
+Its one lost run had most likely spent the whole output limit on thinking, so the first version of this change turned
+thinking off, with `ChatOptions.Reasoning`. The three live runs with it all quoted wrongly: 6 of 6 quotes, most
+joined with "...", which the instructions forbid. In the last two runs before it, with the same instructions
+for quoting, 2 of 8 were wrong. So it was taken out again. `notes.md` has the runs.
 
 Alternatives:
-- **OllamaSharp's own `Think` option.** It sends the same, but the standard one works with other clients too.
-- **A setting in `appsettings.json`.** Nothing needs to switch it yet. If the live runs show worse answers,
-  the line is removed.
 - **A higher output limit.** The run that failed would have thought for longer, with no guarantee of an answer.
+- **Ask again when there is no answer.** One run in 18 is too few to add code for. Phase 2 will show how often it happens.
 
 ### 5. The filtered query replaces a sentence
 The instructions show `rate(http_server_request_duration_seconds_count{service_name="payments-api"}[1m])` inside a full
@@ -123,11 +122,12 @@ than a rule. The baseline line names `start` and `end`.
   calls in the reply, adds their results to the conversation and sends it again, until a reply has no calls.
   Steps added after it in the builder sit between the loop and the model, so they see every request.
 - **Thinking.** The model writes its reasoning first, in a separate part of the reply. It counts towards the
-  same output limit as the answer. With `"think": false`, Ollama has the model start with the answer.
+  same output limit as the answer. It can be turned off, but then the model
+  followed the instructions for quoting less well (decision 4).
 
 ## Risks / Trade-offs
-- [Answers get worse without thinking] → the live check compares them with the 18 earlier runs. The change is
-  one line, so it's easy to drop.
+- [A run still ends without an answer, when the analyst's whole limit goes on thinking] → it is reported as
+  today, and the findings are in the run record.
 - [The findings are still empty, for example when a turn's whole limit goes on thinking] → the run goes on as
   today, with the query results only. The live check looks for it.
 - [A later version of the MCP server names its time range differently] → the names come from the schema, the version
