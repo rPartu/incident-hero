@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Agents.Prompts;
 using IncidentHero.Agent.Runs;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -28,12 +29,12 @@ public sealed class DiagnosisRunner(
         var stopwatch = Stopwatch.StartNew();
 
         var briefing = new ChatMessage(ChatRole.System, instructions);
-        var task = new ChatMessage(ChatRole.User, Instructions.Task);
+        var task = new ChatMessage(ChatRole.User, InvestigatorPrompt.Task);
         var investigation = await investigator.RunAsync([briefing, task], cancellationToken: ct);
 
         var history = new List<ChatMessage> { briefing, task };
         history.AddRange(investigation.Messages);
-        history.Add(new ChatMessage(ChatRole.User, Instructions.AnswerRequest));
+        history.Add(new ChatMessage(ChatRole.User, AnswererPrompt.Request));
         var answer = await answerer.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
 
         Diagnosis? diagnosis = null;

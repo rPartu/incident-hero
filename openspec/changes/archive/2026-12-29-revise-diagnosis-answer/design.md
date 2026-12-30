@@ -83,7 +83,7 @@ Two more rules came from the last three live runs, for the same reason:
 - **A refused or failed call can't be cited.** A run quoted "LIMIT: this run's 15 queries are used up" as
   evidence that there were no slow traces, and the text was there.
 
-The rule is one constant, `Evidence.QuoteRule`, used in the three places the model is told how to
+The rule is one constant, `AnswererPrompt.QuoteRule`, used in the three places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
 "Evidence" section and the answer request.
 

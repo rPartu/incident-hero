@@ -8,6 +8,7 @@
 // is saved under artifacts/runs/ in this repo: diagnosis.json and run.json, which holds every query
 // the agent sent and exactly what it got back.
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Agents.Prompts;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
@@ -65,7 +66,7 @@ recorder.CallRecorded += call => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {c
 RunResult result;
 try
 {
-    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window), cancel.Token);
+    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(InvestigatorPrompt.Instructions(window), cancel.Token);
 }
 catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
 {

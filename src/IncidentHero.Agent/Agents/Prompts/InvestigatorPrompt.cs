@@ -1,13 +1,14 @@
+using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Agents.Prompts;
 
-// The agent's instructions. They describe the lab, the window, how to query it and how to
+// What the investigator is told. The instructions describe the lab, the window, how to query it and how to
 // answer. The query examples are written against healthy traffic, not against any fault, and nothing
 // here names a defect or a fix.
-public static class Instructions
+public static class InvestigatorPrompt
 {
-    public static string Build(IncidentWindow window) => $$"""
+    public static string Instructions(IncidentWindow window) => $$"""
         You are an on-call engineer investigating a possible incident in a small payments system. Find the
         one component at fault and the category of fault, or that nothing is wrong, with evidence from the
         system's telemetry.
@@ -64,12 +65,10 @@ public static class Instructions
 
         ## Evidence
         Every query result starts with its call ID (Q1, Q2, ...). Each piece of evidence must cite the call
-        it comes from, by the ID at the start of that result, and quote that result. {{Evidence.QuoteRule}}
+        it comes from, by the ID at the start of that result, and quote that result. {{AnswererPrompt.QuoteRule}}
         Every diagnosis needs evidence, no-fault too: quote the results that show the system is healthy, such
         as requests that succeed at the usual rate, or a search for errors that found none.
         """;
 
     public const string Task = "Investigate the incident in the window above with the query tools. When you have found the component and the category, or that nothing is wrong, summarise your findings and the evidence for them, citing call IDs.";
-
-    public const string AnswerRequest = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence, each piece citing a call ID and quoting its output. If nothing is wrong, the component is none and the category is no-fault, and the evidence is the results that show the system is healthy. For each quote: " + Evidence.QuoteRule;
 }

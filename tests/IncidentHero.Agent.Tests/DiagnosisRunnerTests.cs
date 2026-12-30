@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Agents.Prompts;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
@@ -81,7 +82,7 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(("second:8b", 2000), ModelSettings(options));
         Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
-        Assert.Equal(Instructions.AnswerRequest, messages[^1].Text);
+        Assert.Equal(AnswererPrompt.Request, messages[^1].Text);
     }
 
     [Fact]
