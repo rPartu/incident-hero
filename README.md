@@ -231,9 +231,9 @@ never changes the lab.
 | Folder | What it holds |
 | --- | --- |
 | `Agents/` | The two agents, built with Microsoft Agent Framework, each with its prompt, and their registration |
-| `Agents/Investigator/Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
+| `Agents/Investigator/Tools/` | The connection to the MCP server, a wrapper that gives every tool the same names for its time range, and one that numbers, limits and records each call |
 | `Analysis/` | The structured answer and the check of its citations |
-| `Runs/` | The investigate-then-answer run, and the record each run leaves |
+| `Runs/` | The investigate-then-answer run, what it prints, and the record it leaves |
 | `Incident/`, `Configuration/` | The time window under investigation, and the settings |
 
 It needs [Ollama](https://ollama.com) running on the same machine, with the models named in
@@ -285,7 +285,7 @@ dotnet test
 | Project | What it tests | Needs |
 | --- | --- | --- |
 | [`IncidentHero.IntegrationTests`](tests/IncidentHero.IntegrationTests) | The services' behaviour, through the whole lab: classes that change the stubbed provider start their own, the rest share one | Docker; about 1 minute |
-| [`IncidentHero.Agent.Tests`](tests/IncidentHero.Agent.Tests) | The incident agent: how calls are recorded and limited, the citation check and the run record, with a scripted model; and its tools against a lab started for the test | Docker for the lab tests; about 2 minutes. No Ollama |
+| [`IncidentHero.Agent.Tests`](tests/IncidentHero.Agent.Tests) | The incident agent. `Unit/`: the citation check, the incident window and the console report. `Integration/`: whole runs with a scripted model, and its tools, through an MCP server in memory or in a lab started for the test | Docker for `GrafanaLabTests`; about 2 minutes. No Ollama |
 | [`ScenarioHarness.Tests`](tests/ScenarioHarness.Tests) | The scenario harness; that every scenario's patches still apply and it has one trigger file; and that the workspace built for it holds no answer-key file, nothing naming a scenario, and a single commit | git; a few seconds |
 | [`Scenarios.RegressionTests`](tests/Scenarios.RegressionTests) | Each scenario's regression test: fails with its defect, passes with its fix. Tagged with the scenario's name, and kept out of the workspace the agent sees | Docker; about 1 minute |
 
@@ -301,6 +301,12 @@ Options after `--` go to xUnit, for example one class:
 
 ```bash
 dotnet test --project tests/IncidentHero.IntegrationTests -- --filter-class IncidentHero.IntegrationTests.PaymentTests
+```
+
+the agent's tests that need no Docker:
+
+```bash
+dotnet test --project tests/IncidentHero.Agent.Tests -- --filter-not-class IncidentHero.Agent.Tests.Integration.GrafanaLabTests
 ```
 
 or one scenario's regression tests:

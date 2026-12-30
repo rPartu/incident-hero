@@ -10,8 +10,9 @@ public sealed class ScriptedChatClient(params ChatResponse[] script) : IChatClie
 
     public List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Requests { get; } = [];
 
-    public static ChatResponse ToolCall(string tool, Dictionary<string, object?> arguments) =>
-        new ChatResponse(new ChatMessage(ChatRole.Assistant, [new FunctionCallContent($"call-{tool}", tool, arguments)]))
+    // The same call, once or several times in one turn.
+    public static ChatResponse ToolCall(string tool, Dictionary<string, object?> arguments, int times = 1) =>
+        new ChatResponse(new ChatMessage(ChatRole.Assistant, [.. Enumerable.Range(1, times).Select(i => new FunctionCallContent($"call-{tool}-{i}", tool, arguments))]))
         {
             Usage = new UsageDetails { InputTokenCount = 100, OutputTokenCount = 10 },
         };

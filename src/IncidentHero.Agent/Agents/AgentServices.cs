@@ -15,7 +15,7 @@ namespace IncidentHero.Agent.Agents;
 // MCP server is asynchronous and a service registration can't be.
 public static class AgentServices
 {
-    public static IServiceCollection AddIncidentAgent(this IServiceCollection services, IReadOnlyList<QueryTool> queryTools)
+    public static IServiceCollection AddIncidentAgent(this IServiceCollection services, IReadOnlyList<GrafanaTool> grafanaTools)
     {
         // One Ollama client for both agents; each agent names its own model on every request.
         // An answer comes back whole, not streamed, and a small GPU can take minutes over one, so the
@@ -31,7 +31,7 @@ public static class AgentServices
         services.AddKeyedSingleton(InvestigatorAgent.Name, (provider, _) => InvestigatorAgent.Create(
             provider.GetRequiredService<IChatClient>(),
             Options(provider).Investigator,
-            queryTools,
+            grafanaTools,
             provider.GetRequiredService<RunRecorder>()));
         services.AddKeyedSingleton(AnalystAgent.Name, (provider, _) => AnalystAgent.Create(
             provider.GetRequiredService<IChatClient>(),

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
 using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator;
 using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Configuration;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OllamaSharp.Models;
 
-namespace IncidentHero.Agent.Tests;
+namespace IncidentHero.Agent.Tests.Integration;
 
 // The agent loop with a scripted model: one query, then findings, then the structured answer.
 public sealed class DiagnosisRunnerTests
@@ -18,21 +19,24 @@ public sealed class DiagnosisRunnerTests
     private static readonly DateTimeOffset Start = new(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
     private static readonly IncidentWindow Window = new(Start, Start.AddMinutes(10));
 
-    private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer)
+    private static Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer) =>
+        RunAsync(15, Query(), ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."), ScriptedChatClient.Text(answer));
+
+    private static ChatResponse Query(int times = 1) =>
+        ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }, times);
+
+    private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(int maxToolCalls, params ChatResponse[] script)
     {
         // A request past the end of the script fails the test.
-        var model = new ScriptedChatClient(
-            ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
-            ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
-            ScriptedChatClient.Text(answer));
-        var queryPrometheus = AIFunctionFactory.Create((string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""", "query_prometheus");
+        var model = new ScriptedChatClient(script);
+        var queryPrometheus = await InMemoryMcpServer.ToolAsync("query_prometheus", (string expr) => """{"http_route":"/entries/{entryId:guid}/settle","status":"200"}""");
         var services = new ServiceCollection()
             .Configure<AgentOptions>(options =>
             {
-                options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
+                options.Investigator = new() { Model = "first:4b", ContextLength = 1000, MaxToolCalls = maxToolCalls };
                 options.Analyst = new() { Model = "second:8b", ContextLength = 2000 };
             })
-            .AddIncidentAgent([new QueryTool(queryPrometheus, new Dictionary<string, object?>())])
+            .AddIncidentAgent([new GrafanaTool(queryPrometheus, new Dictionary<string, object?>())])
             // The scripted model in place of Ollama.
             .AddSingleton<IChatClient>(model);
         using var provider = services.BuildServiceProvider();
@@ -76,6 +80,10 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(("first:4b", 1000), ModelSettings(firstOptions));
         Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
 
+        // It wrote its findings with queries left, so it isn't asked for them.
+        Assert.Equal(["query_prometheus"], model.Requests[1].Options?.Tools?.Select(tool => tool.Name));
+        Assert.DoesNotContain(model.Requests, request => AsksForFindings(request));
+
         // The answer is asked for without tools, with everything the investigation saw.
         var (messages, options) = model.Requests[2];
         Assert.Null(options?.Tools);
@@ -83,6 +91,40 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
         Assert.Equal(AnalystPrompt.Request, messages[^1].Text);
+    }
+
+    [Fact]
+    public async Task Findings_are_asked_for_once_the_queries_are_used_up()
+    {
+        var (result, recorder, model) = await RunAsync(1, Query(), ScriptedChatClient.Text("All is well (Q1)."), ScriptedChatClient.Text(Answer("none", "no-fault")));
+
+        Assert.Equal(["ok"], recorder.Calls.Select(call => call.Outcome));
+        Assert.False(AsksForFindings(model.Requests[0]));
+        Assert.True(AsksForFindings(model.Requests[1]));
+        Assert.Equal("All is well (Q1).", result.Findings);
+        Assert.Contains(model.Requests[2].Messages, message => message.Text == "All is well (Q1).");
+        Assert.NotNull(result.Diagnosis);
+    }
+
+    [Fact]
+    public async Task Queries_past_the_limit_in_one_turn_are_refused_and_then_findings_are_asked_for()
+    {
+        var (result, recorder, model) = await RunAsync(2, Query(times: 3), ScriptedChatClient.Text("All is well (Q1)."), ScriptedChatClient.Text(Answer("none", "no-fault")));
+
+        Assert.Equal(["ok", "ok", "limit"], recorder.Calls.Select(call => call.Outcome));
+        Assert.True(AsksForFindings(model.Requests[1]));
+        Assert.Equal("All is well (Q1).", result.Findings);
+    }
+
+    [Fact]
+    public async Task A_model_that_only_ever_asks_for_queries_is_stopped_and_the_run_goes_on()
+    {
+        var (result, recorder, model) = await RunAsync(1, Query(), Query(), Query(), Query(), ScriptedChatClient.Text(Answer("none", "no-fault")));
+
+        Assert.Equal(["ok", "limit", "limit"], recorder.Calls.Select(call => call.Outcome));
+        Assert.Equal([false, true, true, true, false], model.Requests.Select(AsksForFindings));
+        Assert.Equal("", result.Findings);
+        Assert.NotNull(result.Diagnosis);
     }
 
     [Fact]
@@ -148,10 +190,12 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(answer, result.RawAnswer);
     }
 
-    [Fact]
-    public async Task An_answer_without_evidence_fails()
+    [Theory]
+    [InlineData("""{ "component": "none", "category": "no-fault", "mechanism": "x" }""")]
+    [InlineData("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""")]
+    public async Task An_answer_without_evidence_fails(string answer)
     {
-        var (result, _, _) = await RunAsync("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""");
+        var (result, _, _) = await RunAsync(answer);
 
         Assert.Null(result.Diagnosis);
         Assert.Equal("The answer had no diagnosis or no evidence.", result.Failure);
@@ -223,6 +267,9 @@ public sealed class DiagnosisRunnerTests
           "evidence": [{ "callId": "Q1", "quote": "{{quote}}", "observation": "The settle route is listed." }]
         }
         """;
+
+    private static bool AsksForFindings((IReadOnlyList<ChatMessage> Messages, ChatOptions? Options) request) =>
+        request.Messages[^1].Text == InvestigatorPrompt.WriteFindings && request.Options?.Tools is null;
 
     private static (string? Model, object? ContextLength) ModelSettings(ChatOptions? options) =>
         (options?.ModelId, options?.AdditionalProperties?[OllamaOption.NumCtx.Name]);
