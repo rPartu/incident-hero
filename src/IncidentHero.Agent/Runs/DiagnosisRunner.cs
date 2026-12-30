@@ -2,12 +2,12 @@ using System.Diagnostics;
 using System.Text.Json;
 using IncidentHero.Agent.Agents.Analyst;
 using IncidentHero.Agent.Agents.Investigator;
-using IncidentHero.Agent.Runs;
+using IncidentHero.Agent.Diagnosis;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Runs;
 
 // One diagnosis, in two calls to the model:
 //   1. the investigation: the investigator agent, with the query tools, until it answers without a
@@ -35,9 +35,9 @@ public sealed class DiagnosisRunner(
         var history = new List<ChatMessage> { briefing, task };
         history.AddRange(investigation.Messages);
         history.Add(new ChatMessage(ChatRole.User, AnalystPrompt.Request));
-        var answer = await analyst.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
+        var answer = await analyst.RunAsync<Diagnosis.Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
 
-        Diagnosis? diagnosis = null;
+        Diagnosis.Diagnosis? diagnosis = null;
         string? failure = null;
         string? replacedComponent = null;
         try
@@ -53,7 +53,7 @@ public sealed class DiagnosisRunner(
                 // Nothing is at fault, so a component named here, usually the last one looked at, says
                 // nothing. The run record keeps it.
                 replacedComponent = IsNone(diagnosis.Component) ? null : diagnosis.Component;
-                diagnosis = diagnosis with { Component = Diagnosis.NoComponent };
+                diagnosis = diagnosis with { Component = Diagnosis.Diagnosis.NoComponent };
             }
             else if (IsNone(diagnosis.Component))
             {
@@ -81,7 +81,7 @@ public sealed class DiagnosisRunner(
         };
     }
 
-    private static bool IsNone(string component) => string.Equals(component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase);
+    private static bool IsNone(string component) => string.Equals(component, Diagnosis.Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase);
 
     private static TokenUsage Usage(UsageDetails? usage) => new(usage?.InputTokenCount, usage?.OutputTokenCount);
 }

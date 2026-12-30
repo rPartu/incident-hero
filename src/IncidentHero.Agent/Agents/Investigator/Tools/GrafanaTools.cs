@@ -1,7 +1,7 @@
 using IncidentHero.Agent.Incident;
 using ModelContextProtocol.Client;
 
-namespace IncidentHero.Agent.Tools;
+namespace IncidentHero.Agent.Agents.Investigator.Tools;
 
 // The connection to Grafana's MCP server, and the few of its tools the agent gets. The server offers
 // about 20; every description takes up some of the model's context, so only these are passed on.

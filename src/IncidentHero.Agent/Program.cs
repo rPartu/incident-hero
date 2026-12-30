@@ -9,11 +9,10 @@
 // the agent sent and exactly what it got back.
 using IncidentHero.Agent.Agents;
 using IncidentHero.Agent.Agents.Investigator;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
-using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

@@ -1,5 +1,5 @@
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 
 namespace IncidentHero.Agent.Tests;

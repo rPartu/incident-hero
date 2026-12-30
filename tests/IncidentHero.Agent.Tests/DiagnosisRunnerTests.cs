@@ -1,11 +1,11 @@
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
 using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OllamaSharp.Models;

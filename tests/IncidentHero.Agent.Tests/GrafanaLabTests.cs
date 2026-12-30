@@ -2,9 +2,9 @@ using System.Net.Http.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 
 namespace IncidentHero.Agent.Tests;

@@ -1,6 +1,6 @@
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
