@@ -208,3 +208,15 @@ The fault was on in both periods, as in runs 11 to 13.
 - **Run 16's analyst wrote 4,096 tokens, the output limit, and no text.** The limit includes the model's
   thinking, so it most likely spent all of it thinking, as the old correction once did. The run was recorded as
   failed, as designed.
+
+## Two runs on a healthy lab with the final wording (2026-12-30, same prompts as d673d79)
+
+| Run | Answer | Queries: ran / failed / refused | Flagged |
+| --- | --- | --- | --- |
+| 17 | `none`, `no-fault` | 15 / 5 / 2 | 0 of 4 |
+| 18 | `none`, `no-fault` | 15 / 4 / 2 | 2 of 4 |
+
+- **Judging the window on its own didn't cause false alarms.** Run 17 measured the p95 latency (25 ms) and quoted it.
+- **Run 18 has no latency figure:** it left `le` out of its p95 query, which returned nothing. Its answer doesn't
+  claim that latency was normal, as runs 7 to 9 did.
+- **Quotes:** with the final wording, 6 of 15 are flagged over the four runs that gave an answer (14, 15, 17 and 18).
