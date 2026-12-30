@@ -2,7 +2,7 @@ using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Runs;
 using Microsoft.Extensions.AI;
 
-namespace IncidentHero.Agent.Tests.Unit;
+namespace IncidentHero.Agent.Tests.Integration;
 
 public sealed class InvestigatorToolTests
 {

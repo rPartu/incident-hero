@@ -6,7 +6,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace IncidentHero.Agent.Tests.Unit;
+namespace IncidentHero.Agent.Tests.Integration;
 
 public sealed class GrafanaToolTests
 {
