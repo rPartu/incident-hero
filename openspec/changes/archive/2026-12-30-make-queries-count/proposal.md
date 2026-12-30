@@ -22,7 +22,7 @@ agent decides with less than it could have seen:
   whatever Grafana's MCP server calls it. The instructions use those names too.
 - **A filtered metrics query in the instructions,** written out in full, in place of the sentence that
   explains where label filters go.
-- **The investigation always ends with findings.** Once the queries are used up, the agent is asked to
+- **The agent is always asked for its findings.** Once the queries are used up, the agent is asked to
   write its findings and can't ask for more queries.
 
 ## Out of scope
@@ -49,7 +49,7 @@ None.
 ### Modified Capabilities
 - `incident-agent/telemetry-tools`: every tool takes its time range under the same two names, and the
   instructions show a filtered metrics query. A tool that the server doesn't offer is reported by name.
-- `incident-agent/diagnosis`: an investigation that uses up its queries still ends with written findings.
+- `incident-agent/diagnosis`: an agent that uses up its queries is asked for its findings.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Agents/`: the investigator's tools, prompt and agent.

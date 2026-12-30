@@ -17,7 +17,7 @@ the same two names.
 
 #### Scenario: Reading the time range in the run record
 - **WHEN** a run has finished
-- **THEN** each call that takes a time range is recorded with its `start` and `end`, including when the agent left them out and the incident window was used
+- **THEN** each metrics, log or trace search that ran is recorded with its `start` and `end`, including when the agent left them out and the incident window was used
 
 ### Requirement: A missing tool is reported plainly
 When the MCP server doesn't offer a tool the agent needs, the agent SHALL stop before investigating, with a
