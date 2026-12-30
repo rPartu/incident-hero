@@ -52,7 +52,7 @@
 - [x] 4.1 Before the live runs: build with no warnings, `dotnet format --verify-no-changes` is clean, and all four
   test projects pass. Read the README's "Diagnosing an incident" against the new behaviour and correct what
   no longer holds.
-- [ ] 4.2 Run the proposal's Check on a machine with a GPU for the model, and record it in the change's `notes.md`:
+- [x] 4.2 Run the proposal's Check on a machine with a GPU for the model, and record it in the change's `notes.md`:
   1. Three runs of `diagnose --window 5m` on a healthy lab that has been up for more than twice the window.
   2. Three on `provider-timeouts`, the first within 5 minutes of the trigger, so that its baseline is healthy.
   3. Required: every run has findings and an answer, and no query fails because of a time argument's name.
