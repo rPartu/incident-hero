@@ -230,15 +230,15 @@ never changes the lab.
 
 | Folder | What it holds |
 | --- | --- |
-| `Agents/` | The two agents, built with Microsoft Agent Framework, and their registration |
-| `Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
-| `Diagnosis/` | The instructions, the investigate-then-answer run, the structured answer and the check of its citations |
-| `Runs/` | The record each run leaves |
+| `Agents/` | The two agents, built with Microsoft Agent Framework, each with its prompt, and their registration |
+| `Agents/Investigator/Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
+| `Analysis/` | The structured answer and the check of its citations |
+| `Runs/` | The investigate-then-answer run, and the record each run leaves |
 | `Incident/`, `Configuration/` | The time window under investigation, and the settings |
 
 It needs [Ollama](https://ollama.com) running on the same machine, with the models named in
 [`appsettings.json`](src/IncidentHero.Agent/appsettings.json). There are two agents, one that
-investigates and one that writes the structured answer, each with its own section. Both use
+investigates and an analyst that writes the structured answer, each with its own section. Both use
 `qwen3.5:4b`, chosen to fit a GPU with 8 GB together with a 32K-token context:
 
 ```bash
