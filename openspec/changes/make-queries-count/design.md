@@ -1,0 +1,112 @@
+# Design
+
+## Context
+See the proposal for the failures this fixes. What shapes the approach, checked against the pinned
+versions of the MCP server and the libraries:
+
+- **The model already gets the right argument names.** The MCP server publishes a JSON schema for each
+  tool, and OllamaSharp sends the same names on to Ollama. The schemas just don't agree with each other:
+
+  | Tool | Time range | Calls with a wrong name, in 18 runs |
+  | --- | --- | --- |
+  | `query_prometheus` | `startTime`, `endTime` | 0 of 97 with a time range |
+  | `query_loki_logs` | `startRfc3339`, `endRfc3339` | 35 of 141 |
+  | `search_tempo_traces` | `start`, `end` | 2 of 15 |
+  | `list_prometheus_metric_names` | `startRfc3339`, `endRfc3339` | 0 |
+  | `get_tempo_trace` | `start`, `end` | 0 |
+
+  17 of the 37 came straight after an error that listed the valid names.
+- **A turn without tools isn't enough to get findings.** On its last allowed turn, the function-calling
+  loop already leaves the tools out. In a test with a scripted model that asks for a query anyway, the run
+  ended with no text, which is how the runs without findings look.
+- `QueryTool` calls one tool of the MCP server and fills in default arguments. `RecordedTool` is what the
+  model sees: it numbers, limits and records the calls.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Remove the cause of the wrong names, rather than repair each call after it.
+- Add no class, and keep `DiagnosisRunner` as it is.
+
+**Non-Goals:**
+- Accepting any spelling of an argument. A name that isn't offered is still an error the model sees.
+- Making the model stop earlier by itself.
+
+## Decisions
+
+### 1. `QueryTool` renames the time range, in the schema and in the call
+A tool whose time arguments have other names gets those names next to its default arguments in
+`GrafanaTools`. `QueryTool` then does three things:
+- **Schema:** it replaces the server's two names with `start` and `end` in the schema's text. That covers
+  the properties and the descriptions that mention them. `RecordedTool` offers this schema.
+- **Call:** it changes `start` and `end` back just before calling the server. The defaults and the
+  recorded arguments use `start` and `end`.
+- **Result:** it replaces the server's two names in the text that comes back too. The server's errors list
+  the valid arguments, and a cut log result advises to "narrow the time range with startRfc3339".
+
+If the model uses the server's own name for a tool anyway, it counts as `start` or `end`. Otherwise the
+default would be sent under the same name, and the query could silently run over the wrong range.
+
+Alternatives:
+- **Say the names in the instructions.** This is the simplest, with no code. But the model already reads them in
+  the schema and in the error, and repeats the mistake, so a third place is unlikely to be enough.
+- **Accept every known name on every tool.** Less code, since the schema stays as it is. The model would still
+  see three spellings, and the record would show arguments the tool doesn't have.
+- **Our own tools instead of the server's.** `use-grafana-mcp` removed those to have less code to keep.
+
+### 2. When the queries are used up, the next request asks for findings
+`InvestigatorAgent` adds one step between the function-calling loop and the model. While there are queries
+left, it passes the request on. Once `RunRecorder` holds `MaxToolCalls` calls, it leaves the tools out and
+adds a last user message: the queries are used up, write your findings and the evidence for them, citing
+call IDs. The text goes in `InvestigatorPrompt`, next to the task.
+
+If the model asks for a query even so, the loop refuses and records it as today, and the next request
+asks for the findings again. `MaximumIterationsPerRequest` still bounds that.
+
+Alternatives:
+- **A second call from `DiagnosisRunner` when there are no findings.** The run would first spend its
+  last turns on refused queries, and the runner would have to add up two sets of messages and tokens.
+- **Stop the loop with `Terminate`.** It ends the loop but doesn't ask for anything, so the second call would be
+  needed as well.
+- **Tell the model how many queries it has left.** It may help it plan, but it doesn't guarantee findings.
+
+### 3. The analyst's reasoning effort is `None`
+`AnalystAgent` sets `ChatOptions.Reasoning` to `ReasoningEffort.None`. OllamaSharp sends that as
+`"think": false`, checked on the request itself. The investigator sets nothing, so its model thinks by
+default, as now.
+
+Alternatives:
+- **OllamaSharp's own `Think` option.** It sends the same, but the standard one works with other clients too.
+- **A setting in `appsettings.json`.** Nothing needs to switch it yet. If the live runs show worse answers,
+  the line is removed.
+- **A higher output limit.** The run that failed would have thought for longer, with no guarantee of an answer.
+
+### 4. The filtered query replaces a sentence
+The instructions show `rate(http_server_request_duration_seconds_count{service_name="payments-api"}[1m])` inside a full
+`sum by`, and lose the sentence about where filters go. All 19 failures put the filter after the example's
+closing bracket, so the model copies the example and adds to its end. An example to copy fits that better
+than a rule. The baseline line names `start` and `end`.
+
+## Under the hood
+- **MCP tools and schemas.** On connecting, the client asks the server for its tools. Each comes with a name, a
+  description and a JSON schema of its arguments. Microsoft.Extensions.AI wraps it as an `AIFunction`.
+- **How a model "calls" a tool.** Ollama writes the schemas into the prompt as text. The model writes a call as
+  text too, and Ollama parses it back into a name and arguments. Nothing forces the arguments to match the
+  schema, so a small model can mix up two tools that look alike. The server is the first to check them.
+- **The function-calling loop.** `UseFunctionInvocation` wraps the model's client. It sends a request, runs the
+  calls in the reply, adds their results to the conversation and sends it again, until a reply has no calls.
+  Steps added after it in the builder sit between the loop and the model, so they see every request.
+- **Thinking.** The model writes its reasoning first, in a separate part of the reply. It counts towards the
+  same output limit as the answer. With `"think": false`, Ollama has the model start with the answer.
+
+## Risks / Trade-offs
+- [Answers get worse without thinking] → the live check compares them with the 18 earlier runs. The change is
+  one line, so it's easy to drop.
+- [The findings are still empty, for example when a turn's whole limit goes on thinking] → the run goes on as
+  today, with the query results only. The live check looks for it.
+- [A later version of the MCP server renames its arguments] → the version is pinned, and a test against the real
+  lab checks that the tools offer `start` and `end` and no other name.
+- [The replaced text also occurs in telemetry] → only the tool's own two names are replaced, and none of the
+  lab's services logs them. Quotes are checked against the text the model got, so they still match.
+- [More working queries make a longer conversation] → the largest answer request so far was about 27,000 of
+  32,768 tokens. The live check notes the size.

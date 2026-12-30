@@ -5,7 +5,8 @@ A run may make 15 queries, and all 18 live runs so far used every one. Much of t
 agent decides with less than it could have seen:
 - **78 of the 270 queries failed (29%).** The largest cause, 37 of them, is the name of the time range: the
   metrics tool calls it `startTime`, the log tool `startRfc3339` and the trace search `start`. The model
-  uses one tool's names on another, and often repeats the mistake after reading the error. The next
+  gets the right names in each tool's schema, and still uses one tool's names on another, often again
+  right after reading the error. The next
   largest, 19, is a PromQL label filter written after the closing bracket instead of inside the metric.
 - **9 of the 18 investigations ended with no findings, or one sentence.** The model keeps asking for queries
   after the limit (81 refused calls) until the run is cut off. The analyst then works from raw query
