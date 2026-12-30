@@ -8,7 +8,7 @@
 // is saved under artifacts/runs/ in this repo: diagnosis.json and run.json, which holds every query
 // the agent sent and exactly what it got back.
 using IncidentHero.Agent.Agents;
-using IncidentHero.Agent.Agents.Prompts;
+using IncidentHero.Agent.Agents.Investigator;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
@@ -46,7 +46,7 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 Console.WriteLine($"Investigator: {options.Investigator.Model} (context {options.Investigator.ContextLength:N0} tokens, up to {options.Investigator.MaxToolCalls} queries)");
-Console.WriteLine($"Answerer:     {options.Answerer.Model} (context {options.Answerer.ContextLength:N0} tokens)");
+Console.WriteLine($"Analyst:      {options.Analyst.Model} (context {options.Analyst.ContextLength:N0} tokens)");
 Console.WriteLine($"Incident:     {window}");
 Console.WriteLine($"Baseline:     {window.Baseline}");
 

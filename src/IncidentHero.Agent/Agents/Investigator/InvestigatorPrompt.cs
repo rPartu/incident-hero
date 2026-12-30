@@ -1,7 +1,8 @@
+using IncidentHero.Agent.Agents.Analyst;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 
-namespace IncidentHero.Agent.Agents.Prompts;
+namespace IncidentHero.Agent.Agents.Investigator;
 
 // What the investigator is told. The instructions describe the lab, the window, how to query it and how to
 // answer. The query examples are written against healthy traffic, not against any fault, and nothing
@@ -65,7 +66,7 @@ public static class InvestigatorPrompt
 
         ## Evidence
         Every query result starts with its call ID (Q1, Q2, ...). Each piece of evidence must cite the call
-        it comes from, by the ID at the start of that result, and quote that result. {{AnswererPrompt.QuoteRule}}
+        it comes from, by the ID at the start of that result, and quote that result. {{AnalystPrompt.QuoteRule}}
         Every diagnosis needs evidence, no-fault too: quote the results that show the system is healthy, such
         as requests that succeed at the usual rate, or a search for errors that found none.
         """;

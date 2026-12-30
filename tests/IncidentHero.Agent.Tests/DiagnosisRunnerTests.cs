@@ -1,6 +1,6 @@
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
-using IncidentHero.Agent.Agents.Prompts;
+using IncidentHero.Agent.Agents.Analyst;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
@@ -30,7 +30,7 @@ public sealed class DiagnosisRunnerTests
             .Configure<AgentOptions>(options =>
             {
                 options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
-                options.Answerer = new() { Model = "second:8b", ContextLength = 2000 };
+                options.Analyst = new() { Model = "second:8b", ContextLength = 2000 };
             })
             .AddIncidentAgent([new QueryTool(queryPrometheus, new Dictionary<string, object?>())])
             // The scripted model in place of Ollama.
@@ -82,7 +82,7 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal(("second:8b", 2000), ModelSettings(options));
         Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
-        Assert.Equal(AnswererPrompt.Request, messages[^1].Text);
+        Assert.Equal(AnalystPrompt.Request, messages[^1].Text);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class DiagnosisRunnerTests
             Assert.Contains("\"failedCalls\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
             Assert.Contains("\"output\": \"Q1 logs ...\"", record, StringComparison.Ordinal);
             Assert.Contains("\"investigator\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
-            Assert.Contains("\"answerer\": \"qwen3:8b\"", record, StringComparison.Ordinal);
+            Assert.Contains("\"analyst\": \"qwen3:8b\"", record, StringComparison.Ordinal);
         }
         finally
         {
@@ -227,9 +227,9 @@ public sealed class DiagnosisRunnerTests
     private static (string? Model, object? ContextLength) ModelSettings(ChatOptions? options) =>
         (options?.ModelId, options?.AdditionalProperties?[OllamaOption.NumCtx.Name]);
 
-    private static AgentOptions Models(string investigator, string answerer) => new()
+    private static AgentOptions Models(string investigator, string analyst) => new()
     {
         Investigator = { Model = investigator },
-        Answerer = { Model = answerer },
+        Analyst = { Model = analyst },
     };
 }

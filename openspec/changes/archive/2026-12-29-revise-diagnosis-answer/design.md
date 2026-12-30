@@ -81,7 +81,7 @@ What the model adds after a copied piece, such as `]}`, gets the quote flagged. 
 removed: it was about 30 lines, and made a difference to 4 of the 24 recorded quotes, all of them whole
 objects or shortened lists, which the rule now tells the model not to quote.
 
-The rule is one constant, `AnswererPrompt.QuoteRule`, used in the three places the model is told how to
+The rule is one constant, `AnalystPrompt.QuoteRule`, used in the three places the model is told how to
 quote, so they can't drift apart: the `Quote` property's description in the schema, the instructions'
 "Evidence" section and the answer request.
 

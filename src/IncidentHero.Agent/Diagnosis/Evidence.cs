@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
-using IncidentHero.Agent.Agents.Prompts;
+using IncidentHero.Agent.Agents.Analyst;
 
 namespace IncidentHero.Agent.Diagnosis;
 
@@ -10,7 +10,7 @@ namespace IncidentHero.Agent.Diagnosis;
 public sealed record Evidence(
     [property: Description("The ID at the start of the query result, such as Q3."), RegularExpression("^Q[0-9]+$")]
     string CallId,
-    [property: Description("The text that shows it. " + AnswererPrompt.QuoteRule), MaxLength(200)]
+    [property: Description("The text that shows it. " + AnalystPrompt.QuoteRule), MaxLength(200)]
     string Quote,
     [property: Description("What it shows, in one sentence.")]
     string Observation);

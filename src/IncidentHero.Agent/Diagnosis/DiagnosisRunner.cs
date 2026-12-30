@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
-using IncidentHero.Agent.Agents;
-using IncidentHero.Agent.Agents.Prompts;
+using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator;
 using IncidentHero.Agent.Runs;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -12,11 +12,11 @@ namespace IncidentHero.Agent.Diagnosis;
 // One diagnosis, in two calls to the model:
 //   1. the investigation: the investigator agent, with the query tools, until it answers without a
 //      tool call;
-//   2. the structured answer: the answerer agent, with no tools, given everything the first call saw.
+//   2. the structured answer: the analyst agent, with no tools, given everything the first call saw.
 // The agents themselves are built in Agents/; this class only runs them and reads the answer.
 public sealed class DiagnosisRunner(
     [FromKeyedServices(InvestigatorAgent.Name)] AIAgent investigator,
-    [FromKeyedServices(AnswererAgent.Name)] AIAgent answerer,
+    [FromKeyedServices(AnalystAgent.Name)] AIAgent analyst,
     RunRecorder recorder)
 {
     // camelCase names, read case-insensitively, for the schema the model fills in and for reading it.
@@ -34,8 +34,8 @@ public sealed class DiagnosisRunner(
 
         var history = new List<ChatMessage> { briefing, task };
         history.AddRange(investigation.Messages);
-        history.Add(new ChatMessage(ChatRole.User, AnswererPrompt.Request));
-        var answer = await answerer.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
+        history.Add(new ChatMessage(ChatRole.User, AnalystPrompt.Request));
+        var answer = await analyst.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
 
         Diagnosis? diagnosis = null;
         string? failure = null;

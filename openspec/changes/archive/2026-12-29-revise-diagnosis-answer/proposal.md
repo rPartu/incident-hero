@@ -58,7 +58,7 @@ None.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
-  `DiagnosisRunner`, `CitationVerifier`), the prompts in `Agents/Prompts/`, `Runs/` and how `Program` prints the answer.
+  `DiagnosisRunner`, `CitationVerifier`), the agents and their prompts in `Agents/`, `Runs/` and how `Program` prints the answer.
 - **Tests:** `tests/IncidentHero.Agent.Tests/DiagnosisRunnerTests.cs`, which scripts the model's
   answers, gains cases for `no-fault`, and `CitationVerifierTests.cs` for the check.
 - **Docs:** the README's description of the diagnosis, and the confidence in `openspec/config.yaml`'s

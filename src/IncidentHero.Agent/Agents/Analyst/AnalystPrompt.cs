@@ -1,8 +1,8 @@
-namespace IncidentHero.Agent.Agents.Prompts;
+namespace IncidentHero.Agent.Agents.Analyst;
 
-// What the answerer is told, on top of everything the investigation saw. The descriptions in Diagnosis and
+// What the analyst is told, on top of everything the investigation saw. The descriptions in Diagnosis and
 // Evidence reach it too, as part of the JSON schema it fills in.
-public static class AnswererPrompt
+public static class AnalystPrompt
 {
     public const string Request = "Now give your diagnosis: the component, the category from the list, the mechanism and the evidence, each piece citing a call ID and quoting its output. If nothing is wrong, the component is none and the category is no-fault, and the evidence is the results that show the system is healthy. For each quote: " + QuoteRule;
 

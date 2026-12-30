@@ -36,7 +36,7 @@ public static class RunWriter
         var calls = recorder.Calls;
         var record = new
         {
-            models = new { investigator = options.Investigator.Model, answerer = options.Answerer.Model },
+            models = new { investigator = options.Investigator.Model, analyst = options.Analyst.Model },
             startedAt,
             window = new { start = window.Start, end = window.End, baselineStart = window.BaselineStart },
             durationSeconds = Math.Round(result.Duration.TotalSeconds, 1),
