@@ -8,11 +8,11 @@
 // is saved under artifacts/runs/ in this repo: diagnosis.json and run.json, which holds every query
 // the agent sent and exactly what it got back.
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Agents.Investigator;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
-using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -45,7 +45,7 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 Console.WriteLine($"Investigator: {options.Investigator.Model} (context {options.Investigator.ContextLength:N0} tokens, up to {options.Investigator.MaxToolCalls} queries)");
-Console.WriteLine($"Answerer:     {options.Answerer.Model} (context {options.Answerer.ContextLength:N0} tokens)");
+Console.WriteLine($"Analyst:      {options.Analyst.Model} (context {options.Analyst.ContextLength:N0} tokens)");
 Console.WriteLine($"Incident:     {window}");
 Console.WriteLine($"Baseline:     {window.Baseline}");
 
@@ -65,7 +65,7 @@ recorder.CallRecorded += call => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  {c
 RunResult result;
 try
 {
-    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(Instructions.Build(window), cancel.Token);
+    result = await host.Services.GetRequiredService<DiagnosisRunner>().RunAsync(InvestigatorPrompt.Instructions(window), cancel.Token);
 }
 catch (Exception ex) when (ex is HttpRequestException or OllamaException || ex.InnerException is TimeoutException)
 {
@@ -86,6 +86,10 @@ Console.WriteLine($"{recorder.Calls.Count - pastLimit} queries, {failed} failed,
 if (result.Diagnosis is { } diagnosis)
 {
     Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(diagnosis, RunWriter.Json));
+    if (result.ReplacedComponent is { } replaced)
+    {
+        Console.WriteLine($"The model named {replaced} with no-fault, so the component was saved as none.");
+    }
     if (result.InventedEvidence.Count > 0)
     {
         Console.WriteLine($"Invented evidence: {result.InventedEvidence.Count} (see run.json).");

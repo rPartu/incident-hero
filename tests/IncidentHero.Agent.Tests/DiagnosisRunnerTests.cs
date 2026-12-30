@@ -1,10 +1,11 @@
 using System.Text.Json;
 using IncidentHero.Agent.Agents;
+using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator.Tools;
+using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Configuration;
-using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using OllamaSharp.Models;
@@ -19,6 +20,7 @@ public sealed class DiagnosisRunnerTests
 
     private static async Task<(RunResult Result, RunRecorder Recorder, ScriptedChatClient Model)> RunAsync(string answer)
     {
+        // A request past the end of the script fails the test.
         var model = new ScriptedChatClient(
             ScriptedChatClient.ToolCall("query_prometheus", new() { ["expr"] = "sum by (service_name) (rate(http_server_request_duration_seconds_count[1m]))" }),
             ScriptedChatClient.Text("ledger-api's settle route answers 200 at 20/s (Q1)."),
@@ -28,7 +30,7 @@ public sealed class DiagnosisRunnerTests
             .Configure<AgentOptions>(options =>
             {
                 options.Investigator = new() { Model = "first:4b", ContextLength = 1000 };
-                options.Answerer = new() { Model = "second:8b", ContextLength = 2000 };
+                options.Analyst = new() { Model = "second:8b", ContextLength = 2000 };
             })
             .AddIncidentAgent([new QueryTool(queryPrometheus, new Dictionary<string, object?>())])
             // The scripted model in place of Ollama.
@@ -52,8 +54,7 @@ public sealed class DiagnosisRunnerTests
                 { "callId": "Q1", "quote": "/entries/{entryId:guid}/settle", "observation": "The settle route is listed." },
                 { "callId": "Q1", "quote": "p95 4.2 s", "observation": "Made up." },
                 { "callId": "Q7", "quote": "anything", "observation": "No such call." }
-              ],
-              "confidence": 60
+              ]
             }
             """);
 
@@ -76,24 +77,112 @@ public sealed class DiagnosisRunnerTests
         Assert.Equal((ChatRole.System, "instructions"), (firstMessages[0].Role, firstMessages[0].Text));
 
         // The answer is asked for without tools, with everything the investigation saw.
-        var (messages, options) = model.Requests[^1];
+        var (messages, options) = model.Requests[2];
         Assert.Null(options?.Tools);
         Assert.Equal(("second:8b", 2000), ModelSettings(options));
         Assert.Equal(ChatRole.System, messages[0].Role);
         Assert.Contains(messages, message => message.Contents.OfType<FunctionResultContent>().Any());
-        Assert.Equal(Instructions.AnswerRequest, messages[^1].Text);
+        Assert.Equal(AnalystPrompt.Request, messages[^1].Text);
     }
 
     [Fact]
     public async Task An_answer_with_a_category_off_the_list_fails_and_keeps_the_raw_answer()
     {
-        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [], "confidence": 10 }""";
+        const string answer = """{ "component": "ledger-api", "category": "cosmic-rays", "mechanism": "x", "evidence": [] }""";
 
         var (result, _, _) = await RunAsync(answer);
 
         Assert.Null(result.Diagnosis);
         Assert.NotNull(result.Failure);
         Assert.Equal(answer, result.RawAnswer);
+    }
+
+    [Fact]
+    public async Task A_healthy_lab_can_be_answered_with_no_fault()
+    {
+        var (result, _, _) = await RunAsync(Answer("none", "no-fault"));
+
+        Assert.Null(result.Failure);
+        Assert.Equal(("none", Category.NoFault), (result.Diagnosis!.Component, result.Diagnosis.Category));
+        Assert.Empty(result.InventedEvidence);
+        Assert.Null(result.ReplacedComponent);
+    }
+
+    [Fact]
+    public async Task A_component_named_with_no_fault_is_saved_as_none_and_kept_in_the_run_record()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            // The evidence is still checked.
+            var (result, recorder, _) = await RunAsync(Answer("settlement-worker", "no-fault", "p95 4.2 s"));
+
+            var folder = RunWriter.Write(root, Start, Models("first:4b", "second:8b"), Window, result, recorder);
+
+            Assert.Null(result.Failure);
+            using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "diagnosis.json")));
+            Assert.Equal("none", saved.RootElement.GetProperty("component").GetString());
+            Assert.Equal("no-fault", saved.RootElement.GetProperty("category").GetString());
+            using var record = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "run.json")));
+            Assert.Equal("settlement-worker", record.RootElement.GetProperty("replacedComponent").GetString());
+            Assert.Equal("p95 4.2 s", Assert.Single(record.RootElement.GetProperty("inventedEvidence").EnumerateArray()).GetProperty("quote").GetString());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_fault_without_a_component_fails_and_keeps_the_raw_answer()
+    {
+        var answer = Answer("none", "query-performance");
+
+        var (result, _, _) = await RunAsync(answer);
+
+        Assert.Null(result.Diagnosis);
+        Assert.Contains("'none'", result.Failure, StringComparison.Ordinal);
+        Assert.Equal(answer, result.RawAnswer);
+    }
+
+    [Fact]
+    public async Task An_answer_without_evidence_fails()
+    {
+        var (result, _, _) = await RunAsync("""{ "component": "none", "category": "no-fault", "mechanism": "x", "evidence": [] }""");
+
+        Assert.Null(result.Diagnosis);
+        Assert.Equal("The answer had no diagnosis or no evidence.", result.Failure);
+    }
+
+    [Fact]
+    public async Task The_saved_diagnosis_has_no_confidence_and_the_model_is_not_asked_for_one()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"agent-run-{Guid.NewGuid():N}");
+        try
+        {
+            var (result, recorder, model) = await RunAsync(Answer("ledger-api", "query-performance"));
+
+            var folder = RunWriter.Write(root, Start, Models("first:4b", "second:8b"), Window, result, recorder);
+
+            using var saved = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "diagnosis.json")));
+            Assert.Equal(["component", "category", "mechanism", "evidence"], saved.RootElement.EnumerateObject().Select(property => property.Name));
+            var format = Assert.IsType<ChatResponseFormatJson>(model.Requests[^1].Options?.ResponseFormat).Schema!.Value;
+            // The model has to give at least one piece of evidence.
+            Assert.Equal(1, format.GetProperty("properties").GetProperty("evidence").GetProperty("minItems").GetInt32());
+            var schema = format.ToString();
+            Assert.Contains("no-fault", schema, StringComparison.Ordinal);
+            Assert.DoesNotContain("confidence", schema, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [Fact]
@@ -114,7 +203,7 @@ public sealed class DiagnosisRunnerTests
             Assert.Contains("\"failedCalls\": {\n    \"query_logs\": 1\n  }", record.ReplaceLineEndings("\n"), StringComparison.Ordinal);
             Assert.Contains("\"output\": \"Q1 logs ...\"", record, StringComparison.Ordinal);
             Assert.Contains("\"investigator\": \"qwen3.5:4b\"", record, StringComparison.Ordinal);
-            Assert.Contains("\"answerer\": \"qwen3:8b\"", record, StringComparison.Ordinal);
+            Assert.Contains("\"analyst\": \"qwen3:8b\"", record, StringComparison.Ordinal);
         }
         finally
         {
@@ -125,12 +214,22 @@ public sealed class DiagnosisRunnerTests
         }
     }
 
+    // An answer with one quote, which by default is in the scripted query's output.
+    private static string Answer(string component, string category, string quote = "/entries/{entryId:guid}/settle") => $$"""
+        {
+          "component": "{{component}}",
+          "category": "{{category}}",
+          "mechanism": "x",
+          "evidence": [{ "callId": "Q1", "quote": "{{quote}}", "observation": "The settle route is listed." }]
+        }
+        """;
+
     private static (string? Model, object? ContextLength) ModelSettings(ChatOptions? options) =>
         (options?.ModelId, options?.AdditionalProperties?[OllamaOption.NumCtx.Name]);
 
-    private static AgentOptions Models(string investigator, string answerer) => new()
+    private static AgentOptions Models(string investigator, string analyst) => new()
     {
         Investigator = { Model = investigator },
-        Answerer = { Model = answerer },
+        Analyst = { Model = analyst },
     };
 }

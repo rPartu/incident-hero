@@ -7,5 +7,5 @@ public sealed class AgentOptions
     public OllamaOptions Ollama { get; set; } = new();
     public GrafanaOptions Grafana { get; set; } = new();
     public InvestigatorOptions Investigator { get; set; } = new();
-    public ModelOptions Answerer { get; set; } = new();
+    public ModelOptions Analyst { get; set; } = new();
 }

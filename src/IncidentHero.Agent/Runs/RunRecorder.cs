@@ -40,5 +40,5 @@ public sealed class RunRecorder
         CallRecorded?.Invoke(call);
     }
 
-    public string? OutputOf(string callId) => Calls.FirstOrDefault(call => string.Equals(call.Id, callId, StringComparison.OrdinalIgnoreCase))?.Output;
+    public ToolCall? Find(string callId) => Calls.FirstOrDefault(call => string.Equals(call.Id, callId, StringComparison.OrdinalIgnoreCase));
 }

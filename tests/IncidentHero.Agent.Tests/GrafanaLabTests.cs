@@ -2,9 +2,9 @@ using System.Net.Http.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Testing;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Incident;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Extensions.AI;
 
 namespace IncidentHero.Agent.Tests;
@@ -33,7 +33,7 @@ public sealed class GrafanaLabTests(GrafanaLabTests.Lab lab) : IClassFixture<Gra
             await _app.StartAsync().WaitAsync(StartTimeout);
             await _app.ResourceNotifications.WaitForResourceHealthyAsync("payments-api").WaitAsync(StartTimeout);
             await _app.ResourceNotifications.WaitForResourceHealthyAsync("settlement-worker").WaitAsync(StartTimeout);
-            await _app.ResourceNotifications.WaitForResourceAsync("grafana-mcp", KnownResourceStates.Running).WaitAsync(StartTimeout);
+            await _app.ResourceNotifications.WaitForResourceHealthyAsync("grafana-mcp").WaitAsync(StartTimeout);
 
             // The window ends a little ahead, so telemetry that lands while a test waits is inside it.
             var window = IncidentWindow.Ending(DateTimeOffset.UtcNow.AddMinutes(5), TimeSpan.FromMinutes(15));

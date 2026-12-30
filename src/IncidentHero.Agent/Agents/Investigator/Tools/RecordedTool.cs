@@ -3,7 +3,7 @@ using System.Text.Json;
 using IncidentHero.Agent.Runs;
 using Microsoft.Extensions.AI;
 
-namespace IncidentHero.Agent.Tools;
+namespace IncidentHero.Agent.Agents.Investigator.Tools;
 
 // The tool as the model sees it. Every call can be cited and checked: it gets an ID, which starts the
 // text the model gets back, and that text is recorded. It also limits how many calls a run makes and

@@ -1,21 +1,22 @@
 using System.Diagnostics;
 using System.Text.Json;
-using IncidentHero.Agent.Agents;
-using IncidentHero.Agent.Runs;
+using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator;
+using IncidentHero.Agent.Analysis;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Runs;
 
 // One diagnosis, in two calls to the model:
 //   1. the investigation: the investigator agent, with the query tools, until it answers without a
 //      tool call;
-//   2. the structured answer: the answerer agent, with no tools, given everything the first call saw.
+//   2. the structured answer: the analyst agent, with no tools, given everything the first call saw.
 // The agents themselves are built in Agents/; this class only runs them and reads the answer.
 public sealed class DiagnosisRunner(
     [FromKeyedServices(InvestigatorAgent.Name)] AIAgent investigator,
-    [FromKeyedServices(AnswererAgent.Name)] AIAgent answerer,
+    [FromKeyedServices(AnalystAgent.Name)] AIAgent analyst,
     RunRecorder recorder)
 {
     // camelCase names, read case-insensitively, for the schema the model fills in and for reading it.
@@ -28,22 +29,36 @@ public sealed class DiagnosisRunner(
         var stopwatch = Stopwatch.StartNew();
 
         var briefing = new ChatMessage(ChatRole.System, instructions);
-        var task = new ChatMessage(ChatRole.User, Instructions.Task);
+        var task = new ChatMessage(ChatRole.User, InvestigatorPrompt.Task);
         var investigation = await investigator.RunAsync([briefing, task], cancellationToken: ct);
 
         var history = new List<ChatMessage> { briefing, task };
         history.AddRange(investigation.Messages);
-        history.Add(new ChatMessage(ChatRole.User, Instructions.AnswerRequest));
-        var answer = await answerer.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
+        history.Add(new ChatMessage(ChatRole.User, AnalystPrompt.Request));
+        var answer = await analyst.RunAsync<Diagnosis>(history, serializerOptions: AnswerJson, cancellationToken: ct);
 
         Diagnosis? diagnosis = null;
         string? failure = null;
+        string? replacedComponent = null;
         try
         {
             diagnosis = answer.Result;
-            if (diagnosis is null || diagnosis.Evidence is null)
+            if (diagnosis?.Evidence is not { Count: > 0 })
             {
                 failure = "The answer had no diagnosis or no evidence.";
+                diagnosis = null;
+            }
+            else if (diagnosis.Category == Category.NoFault)
+            {
+                // Nothing is at fault, so a component named here, usually the last one looked at, says
+                // nothing. The run record keeps it.
+                replacedComponent = IsNone(diagnosis.Component) ? null : diagnosis.Component;
+                diagnosis = diagnosis with { Component = Diagnosis.NoComponent };
+            }
+            else if (IsNone(diagnosis.Component))
+            {
+                // It says that something is wrong but not where, so it can't be graded.
+                failure = $"The answer has the category {diagnosis.Category} but names the component '{diagnosis.Component}'.";
                 diagnosis = null;
             }
         }
@@ -57,11 +72,16 @@ public sealed class DiagnosisRunner(
             failure,
             diagnosis is null ? answer.Text : null,
             investigation.Text,
-            diagnosis is null ? [] : CitationVerifier.Find(diagnosis, recorder),
+            diagnosis is null ? [] : CitationVerifier.Find(diagnosis.Evidence, recorder),
             Usage(investigation.Usage),
             Usage(answer.Usage),
-            stopwatch.Elapsed);
+            stopwatch.Elapsed)
+        {
+            ReplacedComponent = replacedComponent,
+        };
     }
+
+    private static bool IsNone(string component) => string.Equals(component, Diagnosis.NoComponent, StringComparison.OrdinalIgnoreCase);
 
     private static TokenUsage Usage(UsageDetails? usage) => new(usage?.InputTokenCount, usage?.OutputTokenCount);
 }

@@ -1,13 +1,13 @@
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 
-namespace IncidentHero.Agent.Agents;
+namespace IncidentHero.Agent.Agents.Investigator;
 
 // The agent that investigates: it has the query tools and calls them until it can say which
-// component is at fault and why. Its findings are plain text; the answerer turns them into a diagnosis.
+// component is at fault and why. Its findings are plain text; the analyst turns them into a diagnosis.
 public static class InvestigatorAgent
 {
     public const string Name = "investigator";

@@ -56,6 +56,8 @@ var grafanaMcp = builder.AddContainer("grafana-mcp", "grafana/mcp-grafana", "2.1
     .WithEnvironment("GRAFANA_USAGE_STATS", "disabled")
     .WithArgs("--transport", "streamable-http", "--address", "0.0.0.0:8000", "--disable-write",
         "--enabled-tools", "prometheus,loki,tempo", "--max-loki-response-bytes", "5000")
+    // Its container runs a moment before the server accepts connections.
+    .WithHttpHealthCheck("/healthz", endpointName: "mcp")
     .WaitFor(grafana);
 
 // The server refuses requests addressed to any other host and port than its own, which keeps web pages

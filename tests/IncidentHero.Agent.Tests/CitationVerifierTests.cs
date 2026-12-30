@@ -1,4 +1,4 @@
-using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Tests;
@@ -15,7 +15,7 @@ public sealed class CitationVerifierTests
 
     [Theory]
     [InlineData("0.00481 0.00499")]
-    [InlineData("range 10:00:00 to 10:10:00 UTC\nmin max mean\n0.00481  0.0")]
+    [InlineData("range 10:00:00 to 10:10:00 UTC\nmin max mean\n0.00481  0.00499")]
     public void A_quote_is_accepted_when_each_of_its_lines_is_in_the_output(string quote) =>
         Assert.Empty(Verify("Q1", quote));
 
@@ -26,11 +26,60 @@ public sealed class CitationVerifierTests
     public void Evidence_is_flagged_with_its_reason(string callId, string quote, string reason) =>
         Assert.Equal(reason, Assert.Single(Verify(callId, quote)).Reason);
 
-    private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote)
+    [Theory]
+    [InlineData("0.9", "0.95", false)]
+    [InlineData("13", "13.5021", false)]
+    [InlineData("13.", "13.5021", false)]
+    [InlineData("5021", "13.5021", false)]
+    [InlineData("5", "215", false)]
+    [InlineData("9.3", "9.3E-05", false)]
+    [InlineData("5", "-5", false)]
+    [InlineData("5", "[1798569225,\"-5\"]", false)]
+    [InlineData("05", "9.3E-05", false)]
+    [InlineData("-5", "[1798569225,\"-5\"]", true)]
+    [InlineData("29T19:05", "2026-12-29T19:05:36Z", true)]
+    [InlineData("0.9", "0.95 0.9", true)]
+    [InlineData("200", "200ms", true)]
+    [InlineData("5", "[1798569225,\"5\"]", true)]
+    [InlineData("\"durationMs\":13.5021", "{\"durationMs\":13.5021,\"kind\":\"server\"}", true)]
+    public void A_figure_is_accepted_only_when_it_is_a_whole_figure_in_the_output(string quote, string output, bool accepted) =>
+        Assert.Equal(accepted, Verify("Q1", quote, output).Count == 0);
+
+    // The first three are from real runs, shortened.
+    [Theory]
+    [InlineData("\"values\":[[1798574400,\"0.0087\"]]}", "\"values\":[[1798574400,\"0.0087\"],[1798574460,\"0.0097\"]]}")]
+    [InlineData("[1798574820,\"0.0352\"],...,[1798575120,\"0.3759\"]", "[1798574820,\"0.0352\"],[1798574850,\"0.0361\"],[1798575120,\"0.3759\"]")]
+    [InlineData("\"totalLinesScanned\":209898,\"linesReturned\":0}", "\"linesReturned\":0,\"totalLinesScanned\":209898}")]
+    [InlineData("\"data\":[]", "{\"data\":[{\"metric\":{}}]}")]
+    public void A_quote_that_changes_the_output_is_flagged(string quote, string output) =>
+        Assert.Equal("quote not found in the call's output", Assert.Single(Verify("Q1", quote, output)).Reason);
+
+    [Fact]
+    public void An_empty_result_can_be_quoted() => Assert.Empty(Verify("Q1", "\"data\":[]", "{\"data\":[],\"hints\":{}}"));
+
+    [Theory]
+    [InlineData("limit", "the call was refused, so it has no result")]
+    [InlineData("error", "the call failed, so it has no result")]
+    public void Evidence_from_a_call_without_a_result_is_flagged(string outcome, string reason)
     {
         var recorder = new RunRecorder();
-        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", Output, 5));
-        var diagnosis = new Diagnosis.Diagnosis("ledger-api", Category.QueryPerformance, "x", [new Evidence(callId, quote, "x")], 50);
-        return CitationVerifier.Find(diagnosis, recorder);
+        recorder.Add(new ToolCall("Q1", "search_tempo_traces", default, outcome, "Q1 search_tempo_traces\nLIMIT: this run's 15 queries are used up.", 0));
+
+        var flagged = Assert.Single(CitationVerifier.Find([new Evidence("Q1", "LIMIT: this run's 15 queries are used up", "No slow traces.")], recorder));
+
+        Assert.Equal(reason, flagged.Reason);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("]}")]
+    public void A_quote_that_says_nothing_is_flagged(string quote) =>
+        Assert.Equal("no quote", Assert.Single(Verify("Q1", quote, "{\"a\":[1]}")).Reason);
+
+    private static IReadOnlyList<InventedEvidence> Verify(string callId, string quote, string output = Output)
+    {
+        var recorder = new RunRecorder();
+        recorder.Add(new ToolCall("Q1", "query_prometheus", default, "ok", output, 5));
+        return CitationVerifier.Find([new Evidence(callId, quote, "x")], recorder);
     }
 }

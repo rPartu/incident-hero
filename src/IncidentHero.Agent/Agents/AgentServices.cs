@@ -1,7 +1,8 @@
+using IncidentHero.Agent.Agents.Analyst;
+using IncidentHero.Agent.Agents.Investigator;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using IncidentHero.Agent.Configuration;
-using IncidentHero.Agent.Diagnosis;
 using IncidentHero.Agent.Runs;
-using IncidentHero.Agent.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,9 +33,9 @@ public static class AgentServices
             Options(provider).Investigator,
             queryTools,
             provider.GetRequiredService<RunRecorder>()));
-        services.AddKeyedSingleton(AnswererAgent.Name, (provider, _) => AnswererAgent.Create(
+        services.AddKeyedSingleton(AnalystAgent.Name, (provider, _) => AnalystAgent.Create(
             provider.GetRequiredService<IChatClient>(),
-            Options(provider).Answerer));
+            Options(provider).Analyst));
 
         services.AddSingleton<DiagnosisRunner>();
         return services;

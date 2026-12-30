@@ -3,7 +3,7 @@ using Microsoft.Extensions.AI;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 
-namespace IncidentHero.Agent.Tools;
+namespace IncidentHero.Agent.Agents.Investigator.Tools;
 
 // Calls one tool of the MCP server, with default arguments for those the model leaves out.
 public sealed class QueryTool(AIFunction function, IReadOnlyDictionary<string, object?> defaultArguments)

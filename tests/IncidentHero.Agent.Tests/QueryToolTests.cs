@@ -1,5 +1,5 @@
 using System.Text.Json;
-using IncidentHero.Agent.Tools;
+using IncidentHero.Agent.Agents.Investigator.Tools;
 using Microsoft.Extensions.AI;
 
 namespace IncidentHero.Agent.Tests;

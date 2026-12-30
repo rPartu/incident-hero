@@ -222,22 +222,23 @@ container still uses the volume.
 ## Diagnosing an incident
 
 The incident agent (`src/IncidentHero.Agent`) investigates the running lab with a local model and
-names the component at fault and the category of fault, with evidence. It writes its own LogQL,
+names the component at fault and the category of fault, with evidence. When nothing is wrong, it can
+say so: the component is `none` and the category `no-fault`. It writes its own LogQL,
 PromQL and TraceQL queries and runs them through [Grafana's MCP server](https://github.com/grafana/mcp-grafana),
 which the lab starts in a container on port 8000, with read tools only. It only reads telemetry and
 never changes the lab.
 
 | Folder | What it holds |
 | --- | --- |
-| `Agents/` | The two agents, built with Microsoft Agent Framework, and their registration |
-| `Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
-| `Diagnosis/` | The instructions, the investigate-then-answer run, the structured answer and the check of its citations |
-| `Runs/` | The record each run leaves |
+| `Agents/` | The two agents, built with Microsoft Agent Framework, each with its prompt, and their registration |
+| `Agents/Investigator/Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
+| `Analysis/` | The structured answer and the check of its citations |
+| `Runs/` | The investigate-then-answer run, and the record each run leaves |
 | `Incident/`, `Configuration/` | The time window under investigation, and the settings |
 
 It needs [Ollama](https://ollama.com) running on the same machine, with the models named in
 [`appsettings.json`](src/IncidentHero.Agent/appsettings.json). There are two agents, one that
-investigates and one that writes the structured answer, each with its own section. Both use
+investigates and an analyst that writes the structured answer, each with its own section. Both use
 `qwen3.5:4b`, chosen to fit a GPU with 8 GB together with a 32K-token context:
 
 ```bash
@@ -258,8 +259,10 @@ gives a fixed range instead. The same length just before the window is the basel
 compares against, so let the lab run for more than twice the window first: otherwise the baseline is
 the lab starting up. Each run is saved in `artifacts/runs/<time>/` (ignored by git):
 `diagnosis.json`, and `run.json` with every query the agent sent, exactly what it got back, how many
-calls failed, tokens and duration. Evidence the agent cites that isn't in the
-output of the query it names is listed under `inventedEvidence`.
+calls failed, tokens and duration. Evidence the agent cites that isn't in the output of the query it
+names, or that names a query without a result, is listed under `inventedEvidence`.
+A `no-fault` answer always has the component `none`: if the model named one, it is in `run.json` as
+`replacedComponent`.
 
 The agent is kept out of the scenario workspace, like the harness: its instructions would tell the
 code under investigation what it looks for.
