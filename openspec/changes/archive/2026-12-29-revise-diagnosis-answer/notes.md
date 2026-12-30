@@ -130,4 +130,5 @@ the new wording.
 Build, format and all 123 tests pass: harness 36, agent 68, integration 15, scenario regression 4. The five
 agent tests against a real lab failed the first time, with a broken connection to Grafana's MCP server, as
 once before, and passed when run again on the same build. Their setup only waits for the server's container to
-be running, not for the server to accept connections.
+be running, not for the server to accept connections. Fixed next: the container has a health check on
+`/healthz`, and the setup waits until it is healthy. The lab tests then passed three times in a row.
