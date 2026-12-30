@@ -231,9 +231,9 @@ never changes the lab.
 | Folder | What it holds |
 | --- | --- |
 | `Agents/` | The two agents, built with Microsoft Agent Framework, each with its prompt, and their registration |
-| `Agents/Investigator/Tools/` | The connection to the MCP server, and the wrapper that gives each call an ID, records it and limits its size |
+| `Agents/Investigator/Tools/` | The connection to the MCP server, a wrapper that gives every tool the same names for its time range, and one that numbers, limits and records each call |
 | `Analysis/` | The structured answer and the check of its citations |
-| `Runs/` | The investigate-then-answer run, and the record each run leaves |
+| `Runs/` | The investigate-then-answer run, what it prints, and the record it leaves |
 | `Incident/`, `Configuration/` | The time window under investigation, and the settings |
 
 It needs [Ollama](https://ollama.com) running on the same machine, with the models named in

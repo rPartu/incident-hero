@@ -49,7 +49,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Before the live runs: build with no warnings, `dotnet format --verify-no-changes` is clean, and all four
+- [x] 4.1 Before the live runs: build with no warnings, `dotnet format --verify-no-changes` is clean, and all four
   test projects pass. Read the README's "Diagnosing an incident" against the new behaviour and correct what
   no longer holds.
 - [ ] 4.2 Run the proposal's Check on a machine with a GPU for the model, and record it in the change's `notes.md`:
