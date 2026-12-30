@@ -19,14 +19,15 @@ versions of the MCP server and the libraries:
 - **A turn without tools isn't enough to get findings.** On its last allowed turn, the function-calling
   loop already leaves the tools out. In a test with a scripted model that asks for a query anyway, the run
   ended with no text, which is how the runs without findings look.
-- `QueryTool` calls one tool of the MCP server and fills in default arguments. `RecordedTool` is what the
-  model sees: it numbers, limits and records the calls.
+- Two layers wrap each tool. `QueryTool`, which decision 1 renames to `GrafanaTool`, is about the server: it
+  fills in default arguments and reads the result. `RecordedTool` is about the run: it numbers, limits and
+  records the calls, and is what the model sees.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Remove the cause of the wrong names, rather than repair each call after it.
-- Add no class, and keep `DiagnosisRunner` as it is.
+- Give each class one job before adding to it.
 
 **Non-Goals:**
 - Accepting any spelling of an argument. A name that isn't offered is still an error the model sees.
@@ -34,9 +35,28 @@ versions of the MCP server and the libraries:
 
 ## Decisions
 
-### 1. `QueryTool` renames the time range, in the schema and in the call
-A tool whose time arguments have other names gets those names next to its default arguments in
-`GrafanaTools`. `QueryTool` then does three things:
+### 1. A tidy-up first, in its own commits
+It changes no behaviour except the missing tool's message, so the live runs before and after stay comparable.
+- **Printing the result** moves from `Program` to `Runs/ConsoleReport.cs`, next to `RunWriter`: one shows the
+  run, the other saves it. A `Diagnosis` that writes itself to the console was considered. It would tie the
+  domain to one way of showing it.
+- **The rules of a diagnosis** move from `DiagnosisRunner` to `Diagnosis.Check()`: it needs evidence, `no-fault` means the
+  component `none`, and a fault needs a component. It returns the checked diagnosis with the component it
+  replaced, or the reason it failed. It doesn't return a `RunResult`, which also holds tokens and duration. The runner still
+  handles an answer that can't be read, because that comes from the agent framework.
+- **`GrafanaTools` becomes `GrafanaMcp`,** since it holds the connection too, and **`QueryTool` becomes `GrafanaTool`.**
+- **The tools the agent gets** become a list with that name, each with its default arguments. Today they are the
+  keys of a method called `DefaultArguments`. A tool the server doesn't offer stops the run with its name.
+- **`GrafanaTool` calls the server with the MCP client's own `CallAsync`,** which always returns the same result type.
+  The general `InvokeAsync` returns text for some results and JSON for others, and `Read` has to tell them apart.
+  The tests then use a small in-memory MCP server in place of a plain function, so they go through the real client.
+
+The default arguments stay. The model left out the start time in up to 45 of 97 metrics queries and 56 of 141
+log queries. The server would then reject a metrics range query, and a log query would cover the last hour instead of the incident.
+
+### 2. `GrafanaTool` renames the time range, in the schema and in the call
+`GrafanaTool` finds the server's names in the tool's own schema: the arguments that start with `start` and `end`.
+In all 20 of the server's tools, those are only ever the time range. It then does three things:
 - **Schema:** it replaces the server's two names with `start` and `end` in the schema's text. That covers
   the properties and the descriptions that mention them. `RecordedTool` offers this schema.
 - **Call:** it changes `start` and `end` back just before calling the server. The defaults and the
@@ -52,9 +72,12 @@ Alternatives:
   the schema and in the error, and repeats the mistake, so a third place is unlikely to be enough.
 - **Accept every known name on every tool.** Less code, since the schema stays as it is. The model would still
   see three spellings, and the record would show arguments the tool doesn't have.
+- **List each tool's two names in our code.** The schema already has them, and a list would break when the server changes one.
+- **Make the model keep to the schema.** Ollama's documentation shows no way to force it for tool calls. The server checks the
+  names, but only once the query is spent.
 - **Our own tools instead of the server's.** `use-grafana-mcp` removed those to have less code to keep.
 
-### 2. When the queries are used up, the next request asks for findings
+### 3. When the queries are used up, the next request asks for findings
 `InvestigatorAgent` adds one step between the function-calling loop and the model. While there are queries
 left, it passes the request on. Once `RunRecorder` holds `MaxToolCalls` calls, it leaves the tools out and
 adds a last user message: the queries are used up, write your findings and the evidence for them, citing
@@ -70,7 +93,7 @@ Alternatives:
   needed as well.
 - **Tell the model how many queries it has left.** It may help it plan, but it doesn't guarantee findings.
 
-### 3. The analyst's reasoning effort is `None`
+### 4. The analyst's reasoning effort is `None`
 `AnalystAgent` sets `ChatOptions.Reasoning` to `ReasoningEffort.None`. OllamaSharp sends that as
 `"think": false`, checked on the request itself. The investigator sets nothing, so its model thinks by
 default, as now.
@@ -81,7 +104,7 @@ Alternatives:
   the line is removed.
 - **A higher output limit.** The run that failed would have thought for longer, with no guarantee of an answer.
 
-### 4. The filtered query replaces a sentence
+### 5. The filtered query replaces a sentence
 The instructions show `rate(http_server_request_duration_seconds_count{service_name="payments-api"}[1m])` inside a full
 `sum by`, and lose the sentence about where filters go. All 19 failures put the filter after a finished
 query, 17 of them after the prompt's own example, so the model copies the example and adds to its end. An example to copy fits that better
@@ -104,8 +127,10 @@ than a rule. The baseline line names `start` and `end`.
   one line, so it's easy to drop.
 - [The findings are still empty, for example when a turn's whole limit goes on thinking] → the run goes on as
   today, with the query results only. The live check looks for it.
-- [A later version of the MCP server renames its arguments] → the version is pinned, and a test against the real
-  lab checks that the tools offer `start` and `end` and no other name.
+- [A later version of the MCP server names its time range differently] → the names come from the schema, the version
+  is pinned, and a test against the real lab checks that the tools offer `start` and `end` and no other name.
+- [The tidy-up changes something by accident] → it lands before the rest, with the tests of the diagnosis and the
+  run record passing unchanged.
 - [The replaced text also occurs in telemetry] → only the tool's own two names are replaced, and none of the
   lab's services logs them. Quotes are checked against the text the model got, so they still match.
 - [More working queries make a longer conversation] → the largest answer request so far was about 27,000 of

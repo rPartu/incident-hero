@@ -19,6 +19,14 @@ the same two names.
 - **WHEN** a run has finished
 - **THEN** each call that takes a time range is recorded with its `start` and `end`, including when the agent left them out and the incident window was used
 
+### Requirement: A missing tool is reported plainly
+When the MCP server doesn't offer a tool the agent needs, the agent SHALL stop before investigating, with a
+message that names the tool and the server's address, and a non-zero exit code.
+
+#### Scenario: A tool renamed in a new version of the server
+- **WHEN** `diagnose` is run and the server offers no tool called `query_loki_logs`
+- **THEN** it exits non-zero with a message naming `query_loki_logs` and the MCP server's address, and no query is made
+
 ## MODIFIED Requirements
 
 ### Requirement: The agent is told how to query

@@ -15,6 +15,9 @@ agent decides with less than it could have seen:
   JSON, most likely on thinking. The run was lost, although the findings named the right component.
 
 ## What changes
+- **A tidy-up first, of the classes this change touches.** `Program` and `DiagnosisRunner` do more than one job,
+  and the two tool classes' names don't say that they belong to Grafana's MCP server. It changes
+  one behaviour: when the server no longer offers a tool the agent needs, the agent says which one instead of crashing.
 - **One pair of names for the time range.** Every tool that takes a time range calls it `start` and `end`,
   whatever Grafana's MCP server calls it. The instructions use those names too.
 - **A filtered metrics query in the instructions,** written out in full, in place of the sentence that
@@ -30,6 +33,8 @@ agent decides with less than it could have seen:
 - **Correcting a failed query in code,** or not counting it towards the limit. The model still sees the error and
   fixes the query itself.
 - **Better quotes, and a latency query required before `no-fault`.** Phase 2 measures both first.
+- **Offering the model all 20 of the server's tools.** Their descriptions take about 28,000 characters on every
+  turn, against 8,700 for the five it gets, and more similar tools are easier to mix up.
 - **Different investigation steps, categories or models.**
 
 ## Headline claim
@@ -44,13 +49,13 @@ None.
 
 ### Modified Capabilities
 - `incident-agent/telemetry-tools`: every tool takes its time range under the same two names, and the
-  instructions show a filtered metrics query.
+  instructions show a filtered metrics query. A tool that the server doesn't offer is reported by name.
 - `incident-agent/diagnosis`: an investigation that uses up its queries still ends with written findings,
   and the analyst answers without thinking.
 
 ## Impact
 - **Code:** `src/IncidentHero.Agent/Agents/`: the investigator's tools, prompt and agent, and the analyst's
-  settings.
+  settings. The tidy-up also touches `Program.cs`, `Runs/` and `Analysis/`.
 - **Run records:** `run.json` keeps its format. Its recorded time arguments are named `start` and `end`.
 - **Tests:** `tests/IncidentHero.Agent.Tests`: the names each tool offers, a scripted model that keeps
   asking for queries, and what is sent to the model server for the analyst.
