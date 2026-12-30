@@ -1,4 +1,4 @@
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Analysis;
 
 public static class Categories
 {

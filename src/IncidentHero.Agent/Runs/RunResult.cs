@@ -1,10 +1,10 @@
-using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Analysis;
 
 namespace IncidentHero.Agent.Runs;
 
 // What one run gave: a diagnosis, or why there is none and the raw answer.
 public sealed record RunResult(
-    Diagnosis.Diagnosis? Diagnosis,
+    Diagnosis? Diagnosis,
     string? Failure,
     string? RawAnswer,
     string Findings,

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Analysis;
 
 // The fixed list of fault categories, and no-fault for a healthy lab. Written so that none names a
 // particular fault's mechanism.

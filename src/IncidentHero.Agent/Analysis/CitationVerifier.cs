@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using IncidentHero.Agent.Runs;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Analysis;
 
 // Checks each piece of evidence against the run: its call must exist and have worked, and every line of
 // its quote must appear in that call's output (whitespace collapsed, case ignored). Lines are checked

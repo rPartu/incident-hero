@@ -1,5 +1,5 @@
 using IncidentHero.Agent.Agents.Analyst;
-using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Incident;
 
 namespace IncidentHero.Agent.Agents.Investigator;

@@ -1,4 +1,4 @@
-using IncidentHero.Agent.Diagnosis;
+using IncidentHero.Agent.Analysis;
 using IncidentHero.Agent.Runs;
 
 namespace IncidentHero.Agent.Tests;

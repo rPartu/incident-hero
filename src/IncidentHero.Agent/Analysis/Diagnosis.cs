@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Analysis;
 
 // The agent's answer. Its JSON schema is what the model is asked to fill in, so the descriptions here
 // are instructions to the model too.

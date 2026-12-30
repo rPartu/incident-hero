@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using IncidentHero.Agent.Agents.Analyst;
 
-namespace IncidentHero.Agent.Diagnosis;
+namespace IncidentHero.Agent.Analysis;
 
 // One observation behind a diagnosis. CitationVerifier checks it against the run. The pattern and the
 // length are part of the schema, so Ollama only lets the model write IDs like Q3 (not the framework's

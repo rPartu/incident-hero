@@ -57,7 +57,7 @@ None.
   category. What counts as an exact quote gets stricter about figures and calls without a result.
 
 ## Impact
-- **Code:** `src/IncidentHero.Agent/Diagnosis/` (`Diagnosis`, `Category`, `Categories`,
+- **Code:** `src/IncidentHero.Agent/Analysis/` (`Diagnosis`, `Category`, `Categories`,
   `DiagnosisRunner`, `CitationVerifier`), the agents and their prompts in `Agents/`, `Runs/` and how `Program` prints the answer.
 - **Tests:** `tests/IncidentHero.Agent.Tests/DiagnosisRunnerTests.cs`, which scripts the model's
   answers, gains cases for `no-fault`, and `CitationVerifierTests.cs` for the check.
