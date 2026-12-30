@@ -19,6 +19,24 @@ On the user's machine, with `qwen3.5:4b` for both agents and `--window 5m`.
   but cut in the middle of a number by the 200-character limit. In the two runs before this change with the same
   instructions for quoting (15:59 and 16:02), 2 of 8 were flagged. So the analyst thinks again: 3.2 and its requirement are undone.
 
+### The same lab, analyst thinking again (b68b7fd)
+
+| Run (UTC) | Answer | Findings | Failed queries | Refused | Flagged quotes | Answer request |
+|---|---|---|---|---|---|---|
+| 20:08 | `payments-api` / `dependency-failing` | yes | 0 | 0 | 0 of 5 | 25,199 tokens |
+| 20:12 | `none` / `no-fault` | yes | 0 | 1 | 1 of 1 | 12,978 tokens |
+| 20:14 | `none` / `no-fault` | yes | 0 | 1 | 2 of 2 | 21,614 tokens |
+
+- **The 20:08 answer fits what happened.** The machine seems to have slept from about 19:54 to 20:04: a payment
+  that should time out within seconds took 592 seconds, and no request metrics arrived for the last part of that gap. On waking, calls to the
+  provider timed out and the circuit breaker opened, so payments failed with 502 until about 20:04:20. That is inside
+  this run's window. So it isn't a healthy run, and its answer isn't a false alarm.
+- **Required, and met:** findings and an answer in every run, and no query failed because of a time argument's name.
+- **No failed queries** in 45. With the runs above, 5 of 90 (6%), against 29% before this change.
+- **Quotes: thinking didn't clearly fix them.** 3 of 8 are flagged, but all three are in the two healthy runs, where
+  every quote was wrong, as it was without thinking. One of them claims a latency of about 20 ms, which no query measured.
+  The analyst keeps thinking for now. Whether it helps needs more runs than this, which is Phase 2's job.
+
 Seen, and left alone, because they are out of scope:
 - **All three call the latency normal without having measured it.** One left `le` out of the `sum by`, so both of its latency
   queries came back empty. The other two never asked for the p95.

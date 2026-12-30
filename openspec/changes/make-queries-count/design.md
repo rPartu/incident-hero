@@ -100,7 +100,8 @@ Alternatives:
 Its one lost run had most likely spent the whole output limit on thinking, so the first version of this change turned
 thinking off, with `ChatOptions.Reasoning`. The three live runs with it all quoted wrongly: 6 of 6 quotes, most
 joined with "...", which the instructions forbid. In the last two runs before it, with the same instructions
-for quoting, 2 of 8 were wrong. So it was taken out again. `notes.md` has the runs.
+for quoting, 2 of 8 were wrong. So it was taken out again. The next runs, with
+thinking, didn't settle it: 3 of 8 were wrong, among them every quote of the two healthy ones. `notes.md` has the runs.
 
 Alternatives:
 - **A higher output limit.** The run that failed would have thought for longer, with no guarantee of an answer.
